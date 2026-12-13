@@ -1,0 +1,23 @@
+<section class="lab card editor">
+  <div class="apart top">
+    <h2>{{sliders}}电路设置</h2>
+    <button id="reset" title="恢复所选案例的初始参数">{{reset}}重置</button>
+  </div>
+  <h3><label for="case">典型电路</label></h3>
+  <div class="chooser">{{network}}<select id="case"></select>{{down}}</div>
+  <div class="apart subtitle"><h3>元件表<span id="count"></span></h3><span id="dirty" role="status"></span></div>
+  <div class="grid labels"><span>元件</span><span>起点</span><span>终点</span><span>数值</span><span></span></div>
+  <div id="rows"></div>
+  <template id="part">
+    <div class="grid part">
+      <div class="device"><span class="symbol"></span><input aria-label="元件名" maxlength="8" autocomplete="off"></div>
+      <input aria-label="起点" maxlength="6" autocomplete="off">
+      <input aria-label="终点" maxlength="6" autocomplete="off">
+      <div class="value"><input aria-label="数值" inputmode="decimal" autocomplete="off"><span class="unit"></span></div>
+      <button class="delete" title="删除元件">{{trash}}</button>
+    </div>
+  </template>
+  <div class="add"><button id="add-r">{{plus}}添加电阻</button><button id="add-v">{{plus}}添加电压源</button></div>
+  <div class="tip">{{info}}<p>同名节点自动连接，<b>0</b> 表示接地。<br>电压源的起点为正端，终点为负端。</p></div>
+  <button id="run">{{play}}运行仿真</button>
+</section>

@@ -1,0 +1,54 @@
+[data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
+[data-testid="stAppViewContainer"] { background: linear-gradient(white 71px,#e3e9f2 71px 72px, #f4f7fb 72px); }
+.stMainBlockContainer { max-width: 1536px; padding: 0 clamp(18px, 3vw, 48px) 36px !important; }
+.stMainBlockContainer [data-testid="stVerticalBlock"] { gap: 20px; }
+.stMainBlockContainer [data-testid="stHorizontalBlock"] { gap: 20px; }
+.st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child { flex: 0 0 clamp(295px,30vw,385px); }
+.st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child { flex: 1 1 0; min-width: 0; }
+.st-key-results { background: white; border: 1px solid #e1e7f0; border-radius: 15px; padding: 17px 22px 16px; gap: 16px !important; box-shadow: 0 2px 6px #20386906; }
+.st-key-results [data-testid="stVerticalBlock"] { gap: 9px; }
+.st-key-results [data-testid="stColumn"]:first-child { padding-right: 14px; border-right: 1px solid #edf0f6; }
+.results-head { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.pass { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #008566; background: #eaf9f3; border-radius: 15px; padding: 4px 10px; }
+.pass .icon, .foot .icon { width: 15px; height: 15px; }
+.scroll { overflow-x: auto; margin-top: 10px; }
+.branches table { width: 100%; border: none; border-collapse: collapse; font: 13px/1.45 -apple-system, "PingFang SC", sans-serif; color: #213450; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.branches table :is(td,th) { border: none; padding: 8px 8px; text-align: right; }
+.branches table th { background: #f4f7fb; color: #677990; font-size: 12px; font-weight: 500; }
+.branches table :is(td,th):first-child { text-align: left; font-weight: 600; border-radius: 6px 0 0 6px; }
+.branches table :is(td,th):nth-child(2) { text-align: center; }
+.branches table th:last-child { border-radius: 0 6px 6px 0; }
+.branches table tr:not(:last-child) { border-bottom: 1px solid #edf1f6; }
+.branches tbody tr:hover { background: #f8fbff; }
+.type { color: #245fea; display: inline-flex; vertical-align: middle; margin-right: 6px; }
+.type.R { color: #bc6a0f; }
+.type .icon { height: 17px; width: 17px; }
+.foot { display: flex; align-items: center; gap: 7px; padding-top: 12px; border-top: 1px solid #edf0f6; color: var(--muted); font-size: 12px; }
+.principles { padding: 18px 20px; }
+.principles p { font-size: 13px; color: #596c87; line-height: 1.8; margin-top: 10px; }
+.example { margin-top: 12px; background: #f4f8ff; color: #47648f; font-size: 13px; line-height: 1.9; padding: 10px 13px; border-radius: 8px; }
+.example b { font-weight: 550; color: #1f55b9; }
+.principles details { font-size: 13px; margin-top: 14px; color: #245fea; }
+.principles summary { cursor: pointer; }
+.warning { padding: 24px; border: 1px solid #f3d4ae; background: #fffbf4; border-radius: 14px; overflow-wrap: anywhere; }
+.warning h2, .warning h2 .icon { color: #ac5609; }
+.warning p { margin-top: 12px; line-height: 1.8; }
+@media (max-width: 1120px) {
+  .st-key-results [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  .st-key-results [data-testid="stColumn"] { flex: 1 1 100%; min-width: 100%; }
+  .st-key-results [data-testid="stColumn"]:first-child { border: 0; order: 2; padding: 0; }
+  .st-key-results [data-testid="stColumn"]:last-child { order: 1; }
+  .st-key-results { padding: 16px; }
+  .branches table :is(td,th) { padding: 7px 4px; }
+}
+@media (min-width: 761px) and (max-width: 950px) {
+  .stMainBlockContainer { padding: 0 13px 28px !important; }
+  .stMainBlockContainer [data-testid="stHorizontalBlock"] { gap: 14px; }
+  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; }
+}
+@media (max-width: 760px) {
+  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 100% !important; }
+  .stMainBlockContainer { padding: 0 12px 26px !important; }
+  .st-key-results { padding: 17px 14px; }
+}

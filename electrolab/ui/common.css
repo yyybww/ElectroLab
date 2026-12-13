@@ -1,0 +1,24 @@
+:host, .lab {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #192a45;
+  --primary: #235deb;
+  --muted: #66778f;
+  --line: #e1e7f0;
+  --soft: #f6f8fc;
+  --shadow: 0 2px 6px #20386906, 0 1px 2px #20386904;
+}
+.lab *, .lab { box-sizing: border-box; }
+.lab p, .lab h2, .lab h3 { margin: 0; padding: 0; }
+.lab h2, .lab h3, .lab button, .lab .row { display: flex; align-items: center; gap: 8px; }
+.lab h2 { font: inherit; font-size: 17px; font-weight: 650; letter-spacing: .15px; }
+.lab h3 { font: inherit; font-size: 14px; font-weight: 600; }
+.lab .apart, .lab.apart { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lab .icon { height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.lab h2 .icon { width: 20px; height: 20px; color: var(--primary); }
+.lab :is(button, select, input) { font: inherit; color: inherit; outline: none; }
+.lab button, .lab select { cursor: pointer; }
+.lab button { background: none; justify-content: center; border: 0; padding: 0; border-radius: 7px; transition: .16s; }
+.lab :is(button, select, input):focus-visible { outline: 2px solid #8faffd; outline-offset: 1px; }
+.lab.card { background: white; border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 15px; overflow: hidden; }

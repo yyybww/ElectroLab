@@ -1,0 +1,16 @@
+.bar { margin: 0 auto; min-height: 71px; }
+.logo { display: grid; place-items: center; width: 36px; height: 36px; background: linear-gradient(135deg,#3775fa,#184fda); color: white; border-radius: 10px; margin-right: 3px; box-shadow: 0 2px 5px #134fe81e; }
+.logo .icon { width: 26px; height: 26px; }
+strong { font-size: 23px; letter-spacing: -.7px; font-weight: 700; color: #13233f; }
+.ver { font-size: 11px; color: #245fea; background: #edf3ff; padding: 2px 6px; border-radius: 5px; font-weight: 600; }
+.section { padding-left: 19px; margin-left: 11px; border-left: 1px solid #d7deea; line-height: 20px; font-size: 15px; font-weight: 500; color: #475c77; }
+.local { display: flex; align-items: center; gap: 8px; color: #62728a; font-size: 13px; margin-right: 16px; }
+.local i { width: 7px; height: 7px; border-radius: 50%; background: #0eb386; box-shadow: 0 0 0 4px #e7f9f3; }
+#guide { border: 1px solid #dfe5ee; background: white; font-size: 13px; font-weight: 500; padding: 7px 13px; color: #334763; }
+#guide:hover, #close:hover { background: #f2f6ff; color: var(--primary); }
+dialog { width: min(92vw,540px); max-height: 88vh; padding: 24px; border: 0; border-radius: 16px; color: #192a45; }
+dialog::backdrop { background: #0c234466; }
+dialog h3 { margin: 20px 0 6px !important; }
+dialog p { color: #50617b; line-height: 1.8; }
+#close { padding: 6px; }
+@media(max-width: 680px) { .section, .local { display: none; } strong { font-size: 20px; } #guide { padding: 6px 8px; } }
