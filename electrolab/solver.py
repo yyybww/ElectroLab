@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+from decimal import Decimal, localcontext
 from math import fsum, isclose, isfinite
 from numbers import Real
 from typing import Iterable
@@ -131,7 +132,28 @@ def _assemble(parts, nodes, sources):
     return matrix, rhs
 
 
-def _linear_solve(matrix, rhs):
+def _residual(x, parts, nodes, sources):
+    """用较高精度计算 b − Ax，减小开路或平衡电桥中的抵消误差。"""
+    with localcontext() as context:
+        context.prec = 40
+        voltages = {"0": Decimal(0), **dict(zip(nodes, map(Decimal, x)))}
+        source_currents = {v.name: Decimal(x[i]) for i, v in enumerate(sources, len(nodes))}
+        balance = dict.fromkeys(voltages, Decimal(0))
+        constraints = []
+        for p in parts:
+            drop = voltages[p.a] - voltages[p.b]
+            value = Decimal(float(p.value))
+            if p.kind == "R":
+                current = drop / value
+            else:
+                current = source_currents[p.name]
+                constraints.append(value - drop)
+            balance[p.a] -= current
+            balance[p.b] += current
+        return np.array([balance[n] for n in nodes] + constraints, dtype=float)
+
+
+def _linear_solve(matrix, rhs, parts, nodes, sources):
     # 不同方程的量纲不同。行、列缩放后再检查条件数，避免单纯因单位而误判。
     rows = np.max(np.abs(matrix), axis=1)
     scaled = matrix / rows[:, None]
@@ -140,12 +162,24 @@ def _linear_solve(matrix, rhs):
     if not np.isfinite(scaled).all() or np.linalg.cond(scaled) > 1e12:
         raise CircuitError("方程数值不稳定，无法可靠求解。请检查接线和阻值的数量级差异。")
     x = np.linalg.solve(scaled, rhs / rows) / cols
-    if not np.isfinite(x).all():
-        raise CircuitError("计算结果超过数值范围，请检查阻值和电源电压。")
+    # 迭代改进。用同一矩阵求修正量，不设统一的小电流截断阈值。
+    for _ in range(2):
+        if not np.isfinite(x).all():
+            raise CircuitError("计算结果超过数值范围，请检查阻值和电源电压。")
+        residual = _residual(x, parts, nodes, sources)
+        if not np.any(residual):
+            break
+        improved = x + np.linalg.solve(scaled, residual / rows) / cols
+        if np.array_equal(improved, x):
+            break
+        x = improved
     return x
 
 
 def _measure(parts, voltages, source_currents):
+    # 电压源构成无环的图。若电阻全部等电位，KCL 唯一允许的电源电流也是零。
+    if all(voltages[p.a] == voltages[p.b] for p in parts if p.kind == "R"):
+        source_currents = dict.fromkeys(source_currents, 0.0)
     currents, powers = {}, {}
     flows = defaultdict(list)
     for p in parts:
@@ -183,7 +217,7 @@ def solve(components: Iterable[Component]) -> Solution:
         _check_sources(sources)
         with np.errstate(over="raise", divide="raise", invalid="raise"):
             matrix, rhs = _assemble(parts, nodes, sources)
-            x = _linear_solve(matrix, rhs)
+            x = _linear_solve(matrix, rhs, parts, nodes, sources)
         voltages = {"0": 0.0, **dict(zip(nodes, map(float, x)))}
         source_currents = {v.name: float(x[i]) for i, v in enumerate(sources, len(nodes))}
         return _measure(parts, voltages, source_currents)
