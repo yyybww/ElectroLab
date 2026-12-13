@@ -1,0 +1,87 @@
+"""只在临时目录测试项目存档。"""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from electrolab.bridge import evaluate, receive
+from electrolab.circuits import CASE_ROWS
+from electrolab.solver import CircuitError
+from electrolab.storage import list_documents, read_document, save_document, validate_document
+
+
+@pytest.fixture
+def document():
+    return {"version": 2, "format": "ElectroLab", "title": "试验 ①",
+            "parts": [{"id": "p1", "kind": "R", "rot": 90, "x": -10, "y": 40,
+                       "name": "R1", "value": "4700"},
+                      {"id": "p2", "kind": "G", "rot": 0, "x": 30, "y": 180}],
+            "wires": [{"id": "w1", "a": "p1.b", "b": "p2.a", "via": [{"x": 30, "y": 110}]}],
+            "labels": {"p1.a": "A", "p1.b": "0", "p2.a": "0"}}
+
+
+def test_versioned_storage_and_duplicate_requests(tmp_path, document):
+    state = {}
+    request = {"op": "save", "document": document, "token": "1"}
+    receive(state, request, tmp_path)
+    receive(state, request, tmp_path)
+    assert len(list_documents(tmp_path)) == 1
+    key = state["reply"]["id"]
+    receive(state, {**request, "token": "2"}, tmp_path)
+    assert len(list_documents(tmp_path)) == 2
+    receive(state, {"op": "load", "id": key, "token": "3"}, tmp_path)
+    assert state["reply"]["document"] == document
+
+
+@pytest.mark.parametrize("bad", ["../foo.json", "/etc/passwd", "trial.json", None])
+def test_only_local_ids(tmp_path, bad):
+    with pytest.raises(CircuitError):
+        read_document(bad, tmp_path)
+
+
+def test_broken_archive(tmp_path, document):
+    file = tmp_path / save_document(document, tmp_path)
+    file.write_text("{", encoding="utf8")
+    assert list_documents(tmp_path) == []
+    document["wires"][0]["a"] = "p5.b"
+    with pytest.raises(CircuitError):
+        save_document(document, tmp_path)
+    assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_simulation_response_tracks_requests():
+    state = {}
+    for token, title in enumerate(["故障 · 悬浮节点", "串联分压电路"]):
+        receive(state, {"op": "run", "title": title, "token": str(token),
+                        "rows": CASE_ROWS[title]})
+        answer, _, result = evaluate(state)
+        assert answer["token"] == str(token)
+        if token == 0:
+            assert "悬浮" in answer["error"] and result is None
+        else:
+            assert result.voltages["B"] == 8
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="跨语言测试需要 Node.js")
+def test_all_cases_graph_archive_and_netlist_agree():
+    script = """
+        import { readFileSync } from "node:fs";
+        import { fromRows } from "./electrolab/ui/studio/presets.mjs";
+        import { parseDocument, rowsOf } from "./electrolab/ui/studio/graph.mjs";
+        const cases = JSON.parse(readFileSync(0, "utf8"));
+        for (const [title, rows] of Object.entries(cases)) {
+            const doc = parseDocument(JSON.stringify(fromRows(title, rows)));
+            console.log(JSON.stringify({doc, rows:rowsOf(doc)}));
+        }
+    """
+    run = subprocess.run(["node", "--input-type=module", "-e", script], text=True,
+                         cwd=Path(__file__).resolve().parents[1],
+                         input=json.dumps(CASE_ROWS), capture_output=True, check=True)
+    outputs = [json.loads(line) for line in run.stdout.splitlines()]
+    assert len(outputs) == len(CASE_ROWS)
+    for case in outputs:
+        title = validate_document(case["doc"])["title"]
+        assert case["rows"] == [{**row, "value": str(row["value"])} for row in CASE_ROWS[title]]
