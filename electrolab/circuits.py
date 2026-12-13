@@ -29,6 +29,38 @@ CASES = {
         Component("R4", "R", "C", "0", 1000),
         Component("R5", "R", "B", "C", 1000),
     ],
+    "惠斯通电桥（平衡）": [
+        Component("V1", "V", "A", "0", 10),
+        Component("R1", "R", "A", "B", 1000),
+        Component("R2", "R", "B", "0", 1000),
+        Component("R3", "R", "A", "C", 2000),
+        Component("R4", "R", "C", "0", 2000),
+        Component("R5", "R", "B", "C", 1000),
+    ],
+    "双电源供电": [
+        Component("V1", "V", "A", "0", 12),
+        Component("R1", "R", "A", "B", 1000),
+        Component("R3", "R", "B", "0", 500),
+        Component("R2", "R", "C", "B", 1000),
+        Component("V2", "V", "C", "0", 6),
+    ],
+    "开路支路": [
+        Component("V1", "V", "A", "0", 9),
+        Component("R1", "R", "A", "B", 1000),
+    ],
+    "故障 · 悬浮节点": [
+        Component("V1", "V", "A", "0", 12),
+        Component("R1", "R", "A", "0", 1000),
+        Component("R2", "R", "C", "D", 2000),
+    ],
+    "故障 · 电源短路": [
+        Component("V1", "V", "0", "0", 12),
+        Component("R1", "R", "A", "0", 1000),
+    ],
+    "故障 · 电源冲突": [
+        Component("V1", "V", "A", "0", 12),
+        Component("V2", "V", "A", "0", 5),
+    ],
 }
 CASE_ROWS = {title: [asdict(c) for c in parts] for title, parts in CASES.items()}
 
