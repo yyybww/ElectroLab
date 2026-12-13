@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addPart,addWire,blank,copy,History,normalize,parseDocument,pinMap,removeItem,rowsOf,setNode} from "../electrolab/ui/studio/graph.mjs";
+import {drawScene} from "../electrolab/ui/studio/render.mjs";
+import {addPart,addWire,blank,connectPins,copy,History,normalize,parseDocument,pinMap,removeItem,rowsOf,setNode} from "../electrolab/ui/studio/graph.mjs";
 import {route,snapPoint,splitWire,wireFlows} from "../electrolab/ui/studio/routing.mjs";
 import {fromRows} from "../electrolab/ui/studio/presets.mjs";
 
@@ -105,4 +106,59 @@ test("未知版本、悬空端点、非有限坐标与重复编号不能导入",
         assert.throws(()=>parseDocument(JSON.stringify(d)));
     }
     assert.throws(()=>parseDocument("{"));
+});
+
+
+test("向已有端子再次接线生成实心分叉，删除副支路不会破坏原来的回路",()=>{
+    const d=blank();
+    addPart(d,"V",{x:0,y:0});
+    addPart(d,"R",{x:200,y:0},90);
+    addPart(d,"G",{x:0,y:120});
+    connectPins(d,"p1.a","p2.a");
+    connectPins(d,"p1.b","p3.a");
+    connectPins(d,"p2.b","p3.a");
+    normalize(d);
+    assert.equal(d.parts.filter(p=>p.kind==="J").length,1);
+    const original=rowsOf(d);
+    assert.equal(original[0].b,"0");
+    assert.equal(original[1].b,"0");
+    const parallel=addPart(d,"R",{x:420,y:0},90);
+    connectPins(d,parallel.id+".a","p2.a");
+    connectPins(d,parallel.id+".b","p2.b");
+    normalize(d);
+    assert.equal(rowsOf(d)[2].a,original[1].a);
+    removeItem(d,parallel.id);
+    assert.deepEqual(rowsOf(normalize(d)),original);
+});
+test("渲染只在求解后显示电压、电流和方向，零电流不动画",()=>{
+    const doc=sample();
+    const before=drawScene(doc,null).html;
+    assert.ok(!before.includes('class="flow"'));
+    assert.ok(!before.includes('class="dots '));
+    const result={voltages:{"0":0,A:12,B:6}, currents:{V1:-.006,R1:.006,R2:.004,R3:.002}};
+    const after=drawScene(doc,result).html;
+    assert.equal(after.match(/class="flow"/g).length,4);
+    assert.match(after,/6 mA/);
+    assert.match(after,/class="dots back"/);
+    const zero=drawScene(doc,{voltages:{"0":0,A:0,B:0},currents:{V1:0,R1:0,R2:0,R3:0}}).html;
+    assert.ok(!zero.includes('class="dots '));
+    assert.ok(!zero.includes('class="flow"'));
+});
+test("元件名和自定义节点名按文本渲染，不解析为标签",()=>{
+    const doc=sample();
+    doc.parts[0].name="<b>源</b>";
+    setNode(doc,"p4.a","<img>");
+    const html=drawScene(doc,null).html;
+    assert.ok(!html.includes("<b>") && !html.includes("<img>"));
+    assert.ok(html.includes("&lt;b&gt;源") && html.includes("&lt;img&gt;"));
+});
+test("手工拐点经过保存、读取和重新布线后仍在折线上",()=>{
+    const doc=blank();
+    addPart(doc,"V",{x:0,y:0});
+    addPart(doc,"R",{x:300,y:0});
+    addWire(doc,"p1.a","p2.a",[{x:0,y:-140},{x:240,y:-140}]);
+    const reloaded=parseDocument(JSON.stringify(normalize(doc)));
+    const path=drawScene(reloaded,null).paths.get("w1");
+    assert.deepEqual(doc.wires,reloaded.wires);
+    assert.ok(path.some(p=>p.y===-140));
 });

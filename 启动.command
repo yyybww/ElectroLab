@@ -45,18 +45,21 @@ port=$("$python" - <<'PY'
 import errno
 import socket
 
-with socket.socket() as sock:
-    try:
-        sock.bind(("127.0.0.1", 8501))
-    except OSError as error:
-        if error.errno != errno.EADDRINUSE:
-            raise
-        sock.bind(("127.0.0.1", 0))  # 由系统分配空闲端口
-    print(sock.getsockname()[1])
+# 允许新旧版本并排运行，优先尝试相邻端口，最后由系统分配。
+for port in (8501, 8502, 8503, 0):
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE or port == 0:
+                raise
+            continue
+        print(sock.getsockname()[1])
+        break
 PY
 )
 url="http://127.0.0.1:$port"
-print "电气实验室即将启动，请访问 $url"
+print "ElectroLab V0.2 即将启动，请访问 $url"
 print '使用时请保留此窗口。按 Control + C 可停止服务。'
 
 if [[ ${ELECTROLAB_NO_OPEN:-0} != 1 ]]; then

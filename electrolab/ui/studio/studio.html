@@ -1,0 +1,129 @@
+<div class="lab" id="studio" tabindex="0">
+  <header class="apart">
+    <div class="row brand"><span class="mark">{{mark}}</span><strong>ElectroLab</strong><span class="version">V0.2</span><span class="subbrand">直流电路仿真</span></div>
+    <nav class="row">
+      <button id="new" title="新建空白电路">{{file}}<span>新建</span></button>
+      <button id="open" title="打开已保存的电路">{{folder}}<span>打开</span></button>
+      <button id="save" title="保存到项目存档">{{save}}<span>保存</span></button>
+      <button id="json" title="导入或导出 JSON">{{json}}<span>JSON</span></button>
+      <i></i><button id="help" title="使用指南">{{book}}<span>使用指南</span></button>
+    </nav>
+  </header>
+  <div class="bench">
+    <aside>
+      <div class="tabs row">
+        <button aria-pressed="true" id="library">{{grid}}元件库</button>
+        <button aria-pressed="false" id="table">{{table}}元件表</button>
+      </div>
+      <section id="library-panel">
+        <div class="apart caption"><h3>基础元件</h3><small>拖入画布</small></div>
+        <div class="palette">
+          <button data-kind="R" title="拖拽或点击添加电阻"><span class="tile R">{{R}}</span>电阻<kbd>R</kbd>{{grip}}</button>
+          <button data-kind="V" title="拖拽或点击添加直流电压源"><span class="tile V">{{V}}</span>直流电压源<kbd>V</kbd>{{grip}}</button>
+          <button data-kind="G" title="拖拽或点击添加接地"><span class="tile G">{{G}}</span>接地<kbd>0</kbd>{{grip}}</button>
+        </div>
+        <div id="inspector">
+          <div id="tips">
+            <h3>{{bulb}}操作提示</h3>
+            <p>{{wire}}点击两个端点连接导线</p>
+            <p>{{cursor}}双击元件修改参数</p>
+            <p>{{hand}}拖动空白处平移画布</p>
+          </div>
+          <div id="picked" hidden>
+            <div class="apart"><h3>当前选择</h3><button id="unselect" title="取消选择">{{close}}</button></div>
+            <strong id="item-title"></strong>
+            <p id="item-detail"></p>
+            <button id="edit">{{edit}}编辑参数</button>
+          </div>
+        </div>
+      </section>
+      <section id="table-panel" hidden>
+        <div class="apart caption"><h3>元件表 <small id="count"></small></h3><button id="reset-table" aria-label="恢复元件表">{{reset}}重置</button></div>
+        <div class="fields headings"><span>元件</span><span>起点</span><span>终点</span><span>数值</span><span></span></div>
+        <div id="rows"></div>
+        <div class="row add"><button id="add-r">{{plus}}添加电阻</button><button id="add-v">{{plus}}添加电压源</button></div>
+        <p>同名节点自动接线，0 表示地。起点为正参考端。输入后按回车或移出输入框生效。</p>
+      </section>
+    </aside>
+    <section class="board">
+      <div class="toolbar apart">
+        <div class="row cases">
+          <div class="picker">{{network}}<select id="case" aria-label="典型电路"></select>{{down}}</div>
+          <button id="reset" title="重置当前案例" aria-label="重置">{{reset}}</button>
+        </div>
+        <div class="tools row">
+          <button id="undo" title="撤销  ⌘ Z" aria-label="撤销">{{undo}}</button>
+          <button id="redo" title="重做  ⇧ ⌘ Z" aria-label="重做">{{redo}}</button>
+          <i></i>
+          <button data-mode="select" aria-pressed="true" title="选择和移动  Esc" aria-label="选择和移动">{{cursor}}</button>
+          <button data-mode="wire" aria-pressed="false" title="绘制导线  W" aria-label="绘制导线">{{wire}}</button>
+          <button data-mode="pan" aria-pressed="false" title="平移画布  H" aria-label="平移画布">{{hand}}</button>
+          <i></i>
+          <button id="rotate" title="顺时针旋转 90°  R" aria-label="旋转">{{rotate}}</button>
+          <button id="duplicate" title="复制元件  ⌘ D" aria-label="复制">{{copy}}</button>
+          <button id="delete" title="删除选中对象  Delete" aria-label="删除">{{trash}}</button>
+        </div>
+        <button id="run">{{play}}运行仿真</button>
+      </div>
+      <div id="surface">
+        <svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="电路编辑画布">
+          <g id="world"><g id="scene"></g><g id="preview"></g></g>
+        </svg>
+        <div class="overlay apart">
+          <span id="status" role="status"></span>
+          <div class="switches row">
+            <label title="显示节点电压"><input type="checkbox" checked id="volts">电压</label>
+            <label title="显示支路电流"><input type="checkbox" checked id="amps">电流</label>
+            <label title="开关电流方向动画"><input type="checkbox" checked id="motion">动画</label>
+          </div>
+        </div>
+        <div class="bottom apart">
+          <button id="snap" aria-pressed="true" title="网格吸附">{{magnet}}<span>网格吸附</span></button>
+          <div class="row zoom">
+            <button id="minus" title="缩小" aria-label="缩小">{{minus}}</button>
+            <button id="scale" title="恢复到 100%">100%</button>
+            <button id="plus" title="放大" aria-label="放大">{{plus}}</button>
+            <i></i><button id="fit" title="适应画布" aria-label="适应画布">{{fit}}</button>
+            <button id="full" title="切换全屏" aria-label="切换全屏">{{full}}</button>
+          </div>
+        </div>
+        <div id="empty" hidden>{{network}}<strong>拖入第一个元件</strong><span>从元件库拖入，或点击元件进行添加</span></div>
+        <div id="notice" role="alert" hidden></div>
+        <div id="instruction" hidden>选择另一端，点击空白处添加拐点 · Esc 取消</div>
+      </div>
+    </section>
+  </div>
+  <div id="ghost" hidden></div>
+  <dialog id="modal">
+    <div class="apart"><h2 id="modal-title"></h2><button class="dismiss" aria-label="关闭">{{close}}</button></div>
+    <form id="params" hidden>
+      <label>元件名称<input id="name" maxlength="16" required autocomplete="off"></label>
+      <label><span id="unit"></span><input id="value" maxlength="40" required autocomplete="off"></label>
+      <p id="direction"></p>
+      <button class="primary">应用修改</button>
+    </form>
+    <form id="save-form" hidden>
+      <label>电路名称<input id="title" maxlength="60" required autocomplete="off"></label>
+      <p>每次保存都会在项目的 circuits 文件夹新增一份独立存档，包含元件、位置和接线。</p>
+      <button class="primary">{{save}}保存电路</button>
+    </form>
+    <section id="files" hidden></section>
+    <section id="json-panel" hidden>
+      <p>导出当前电路，或选择文件、粘贴 JSON 后点击「导入画布」。导入后可撤销。</p>
+      <div class="row file-actions">
+        <button id="download">{{download}}导出 JSON</button>
+        <button id="browse">{{folder}}选择 JSON 文件</button>
+        <input type="file" id="file-input" accept=".json,application/json" hidden>
+      </div>
+      <textarea id="source" aria-label="电路 JSON" spellcheck="false"></textarea>
+      <button class="primary" id="import">{{file}}导入画布</button>
+    </section>
+    <section id="guide" hidden>
+      <h3>放置与接线</h3><p>从左侧拖入元件，也可以单击添加。点一个端点，再点另一个端点完成布线。途中点击空白处可加拐点。连接到已有导线可分支。交叉处只有实心接点才相连，所有接地端子共用节点 0。</p>
+      <h3>编辑与视图</h3><p>拖动元件或接点。双击元件修改名称与数值。选中后按 R 旋转、⌘ D 复制、Delete 删除。⌘ Z 撤销，⇧ ⌘ Z 重做。按 W 布线，按 Esc 取消。滚轮缩放，空白处拖动平移。</p>
+      <h3>读懂结果</h3><p>电压源的正端和电阻的起点是端子 a，终点是 b。蓝色为节点对地电压，绿色箭头沿实际电流方向。表中电流以 a 到 b 为正，负功率表示供电。动画只表示方向，速度不代表电流大小。</p>
+      <h3>保存与恢复</h3><p>切换元件表不会丢掉接线。保存可在本机留下快照，打开可读取。用 JSON 跨设备交换。刷新页面前请先保存，撤销记录只在当前页面有效。</p>
+    </section>
+    <p class="modal-error" role="alert"></p>
+  </dialog>
+</div>

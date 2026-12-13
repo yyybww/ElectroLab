@@ -118,6 +118,10 @@ export function rowsOf(doc) {
 export function removeItem(doc,id) {
     doc.parts = doc.parts.filter(p=>p.id!==id);
     doc.wires = doc.wires.filter(w=>w.id!==id && ![w.a,w.b].some(k=>k.startsWith(id+".")));
+    pruneJunctions(doc);
+}
+
+function pruneJunctions(doc) {
     // 两端都没有用途的支线和孤立接点不应造成伪节点。
     let unused;
     do {
@@ -129,13 +133,43 @@ export function removeItem(doc,id) {
     } while (unused.size);
 }
 
+// 单个端子只引出一根线。多支路共享时把分叉显式移到接点，避免平行线互相遮挡。
+function branchAnchor(doc,key) {
+    const pins=pinMap(doc), pin=pins.get(key);
+    if (pin.part.kind==="J") return key;
+    const links=doc.wires.filter(w=>w.a===key || w.b===key);
+    if (!links.length) return key;
+    if (links.length===1 && !links[0].via.length) {
+        const w=links[0], neighbor=pins.get(w.a===key?w.b:w.a);
+        if (neighbor.part.kind==="J" && dist(pin,neighbor)<=60) return neighbor.key;
+    }
+    const joint=addPart(doc,"J",{x:pin.x+GRID*pin.dx,y:pin.y+GRID*pin.dy});
+    const branch=joint.id+".a";
+    doc.labels[branch]=doc.labels[key];
+    for (const w of links) {
+        if (w.a===key) w.a=branch;
+        if (w.b===key) w.b=branch;
+    }
+    addWire(doc,key,branch);
+    return branch;
+}
+
+export function connectPins(doc,a,b,via=[]) {
+    if (a===b || doc.wires.some(w=>(w.a===a && w.b===b)||(w.a===b && w.b===a)))
+        throw Error("请选择两个尚未直接相连的端点。");
+    return addWire(doc,branchAnchor(doc,a),branchAnchor(doc,b),via);
+}
+
 // 表格修改一个端点时保留原网内其余成员的连接，布局和未改动的折线不变。
 export function setNode(doc, key, label) {
     if (!label || label.length>16) throw Error("节点名需要 1 至 16 个字符。");
     if (doc.labels[key] === label) return;
     const pins = pinMap(doc), pin = pins.get(key);
     const other = [...pins.keys()].filter(k=>k!==key && doc.labels[k]===label)
-        .sort((a,b)=>dist(pin,pins.get(a))-dist(pin,pins.get(b)))[0];
+        .sort((a,b)=>{
+            const score=k=>dist(pin,pins.get(k))+(pins.get(k).part.kind==="J"?0:150);
+            return score(a)-score(b);
+        })[0];
     const links = doc.wires.filter(w=>w.a===key || w.b===key);
     if (links.length>1) {
         const j = addPart(doc,"J",{x:pin.x + 20*pin.dx, y:pin.y + 20*pin.dy});
@@ -148,11 +182,12 @@ export function setNode(doc, key, label) {
         doc.wires = doc.wires.filter(w=>!links.includes(w));
     }
     doc.labels[key] = label;
-    if (other) addWire(doc,key,other);
+    if (other) connectPins(doc,key,other);
     else if (label==="0") {
         const g = addPart(doc,"G",{x:pin.x+pin.dx*60, y:pin.y+(pin.dy<0?-60:60)});
         addWire(doc,key,g.id+".a");
     }
+    pruneJunctions(doc);
     normalize(doc);
 }
 
@@ -179,9 +214,10 @@ export function parseDocument(raw) {
         checkId(p.id,/^p[0-9]+$/);
         const part = {id:p.id, kind:p.kind, ...xy(p), rot:p.rot};
         if (isDevice(p)) {
-            bad(text(p.name,16) && text(p.value,40),"元件名称或数值格式有误。");
-            part.name=p.name;
-            part.value=p.value;
+            bad(text(p.name,16) && (text(p.value,40) || Number.isFinite(p.value)),
+                "元件名称或数值格式有误。");
+            part.name=p.name.trim();
+            part.value=String(p.value).trim();
         }
         result.parts.push(part);
     }
@@ -194,7 +230,7 @@ export function parseDocument(raw) {
     }
     for (const [k,label] of Object.entries(d.labels)) {
         bad(pins.has(k) && text(label,16),"节点标注无效。");
-        result.labels[k]=label;
+        result.labels[k]=label.trim();
     }
     return normalize(result);
 }
@@ -202,6 +238,9 @@ export function parseDocument(raw) {
 export class History {
     constructor(doc) { this.doc=doc; this.past=[]; this.future=[]; }
     commit(doc) {
+        const outside=p=>Math.max(Math.abs(p.x),Math.abs(p.y))>100000;
+        if (doc.parts.some(outside) || doc.wires.some(w=>w.via.some(outside)))
+            throw Error("坐标超出画布范围，请点击「适应画布」后继续。");
         normalize(doc);
         if (JSON.stringify(doc)===JSON.stringify(this.doc)) return false;
         this.past.push(this.doc);

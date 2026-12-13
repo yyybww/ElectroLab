@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import json
+from math import isfinite
 from pathlib import Path
 import re
 from uuid import uuid4
@@ -21,7 +22,7 @@ def _require(condition, message="电路文档格式有误。"):
 
 
 def _text(value, limit):
-    return isinstance(value, str) and 0 < len(value) <= limit
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
 
 
 def _position(item):
@@ -49,7 +50,9 @@ def validate_document(doc):
         terminals.add(uid + ".a")
         if kind in ("V", "R"):
             terminals.add(uid + ".b")
-            _require(_text(part.get("name"), 16) and _text(part.get("value"), 40))
+            value = part.get("value")
+            numeric = type(value) in (float, int) and len(str(value)) <= 40 and isfinite(value)
+            _require(_text(part.get("name"), 16) and (_text(value, 40) or numeric))
     for wire in wires:
         _require(isinstance(wire, dict))
         uid, a, b = wire.get("id"), wire.get("a"), wire.get("b")

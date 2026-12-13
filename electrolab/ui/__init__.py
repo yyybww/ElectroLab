@@ -1,6 +1,7 @@
-"""Streamlit 自定义控件。表格提交整份草稿，计算只发生在 Python 端。"""
+"""加载本地 SVG 编辑器，不依赖外部资源或前端构建服务。"""
 
 from pathlib import Path
+import re
 
 import streamlit as st
 
@@ -8,30 +9,32 @@ from ..circuits import CASE_ROWS
 from .icons import icon, icons
 
 ROOT = Path(__file__).parent
+STUDIO = ROOT / "studio"
 
 
-def _component(name):
-    return st.components.v2.component(
-        "electrolab_" + name,
-        html=icons((ROOT / f"{name}.html").read_text()),
-        css=(ROOT / "common.css").read_text() + (ROOT / f"{name}.css").read_text(),
-        js=(ROOT / f"{name}.js").read_text(),
+def _script():
+    """按依赖顺序内联同目录的静态 ES 模块，保留组件的默认入口。"""
+    modules = ("graph", "presets", "routing", "labels", "render", "canvas", "app")
+    sources = []
+    for name in modules:
+        src = (STUDIO / f"{name}.mjs").read_text()
+        src = re.sub(r'^import \{[^\n]*\} from "\./\w+\.mjs";$', "", src, flags=re.MULTILINE)
+        sources.append(re.sub(r"^export (?!default )", "", src, flags=re.MULTILINE))
+    return "\n".join(sources)
+
+
+_studio = st.components.v2.component(
+    "electrolab_studio",
+    html=icons((STUDIO / "studio.html").read_text()),
+    css=(ROOT / "common.css").read_text() + (STUDIO / "studio.css").read_text(),
+    js=_script(),
+)
+
+
+def studio(answer, reply):
+    _studio(
+        key="studio",
+        data={"cases": CASE_ROWS, "answer": answer, "reply": reply,
+              "symbols": {k: icon(k) for k in ("V", "R", "trash")}},
+        on_request_change=lambda: None,
     )
-
-
-header = _component("header")
-diagram = _component("diagram")
-_editor = _component("editor")
-
-
-def editor():
-    first = next(iter(CASE_ROWS))
-    initial = st.session_state.get("circuit", {"title": first, "rows": CASE_ROWS[first]})
-    state = _editor(
-        key="editor",
-        data={"cases": CASE_ROWS, "initial": initial, "symbols": {k: icon(k) for k in ("V", "R")}},
-        on_netlist_change=lambda: None,
-    )
-    if state.netlist is not None:
-        initial = st.session_state.circuit = state.netlist
-    return initial["rows"]

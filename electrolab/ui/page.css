@@ -1,10 +1,8 @@
 [data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
-[data-testid="stAppViewContainer"] { background: linear-gradient(white 71px,#e3e9f2 71px 72px, #f4f7fb 72px); }
-.stMainBlockContainer { max-width: 1536px; padding: 0 clamp(18px, 3vw, 48px) 36px !important; }
-.stMainBlockContainer [data-testid="stVerticalBlock"] { gap: 20px; }
-.stMainBlockContainer [data-testid="stHorizontalBlock"] { gap: 20px; }
-.st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child { flex: 0 0 clamp(295px,30vw,385px); }
-.st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child { flex: 1 1 0; min-width: 0; }
+[data-testid="stAppViewContainer"] { background: linear-gradient(white 68px,#e3e9f2 68px 69px, #f4f7fb 69px); }
+.stMainBlockContainer { max-width: 1536px; padding: 0 clamp(14px, 2.6vw, 42px) 36px !important; }
+.stMainBlockContainer [data-testid="stVerticalBlock"] { gap: 18px; }
+.stMainBlockContainer [data-testid="stHorizontalBlock"] { gap: 18px; }
 .st-key-results { background: white; border: 1px solid #e1e7f0; border-radius: 15px; padding: 17px 22px 16px; gap: 16px !important; box-shadow: 0 2px 6px #20386906; }
 .st-key-results [data-testid="stVerticalBlock"] { gap: 9px; }
 .st-key-results [data-testid="stColumn"]:first-child { padding-right: 14px; border-right: 1px solid #edf0f6; }
@@ -33,7 +31,7 @@
 .warning { padding: 24px; border: 1px solid #f3d4ae; background: #fffbf4; border-radius: 14px; overflow-wrap: anywhere; }
 .warning h2, .warning h2 .icon { color: #ac5609; }
 .warning p { margin-top: 12px; line-height: 1.8; }
-@media (max-width: 1120px) {
+@media (max-width: 780px) {
   .st-key-results [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
   .st-key-results [data-testid="stColumn"] { flex: 1 1 100%; min-width: 100%; }
   .st-key-results [data-testid="stColumn"]:first-child { border: 0; order: 2; padding: 0; }
@@ -44,11 +42,9 @@
 @media (min-width: 761px) and (max-width: 950px) {
   .stMainBlockContainer { padding: 0 13px 28px !important; }
   .stMainBlockContainer [data-testid="stHorizontalBlock"] { gap: 14px; }
-  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; }
 }
 @media (max-width: 760px) {
-  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
-  .st-key-workspace > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { min-width: 100% !important; }
   .stMainBlockContainer { padding: 0 12px 26px !important; }
   .st-key-results { padding: 17px 14px; }
 }
+body:has([data-electrolab-draft]) .st-key-readout { display:none; }

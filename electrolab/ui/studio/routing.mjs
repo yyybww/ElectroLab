@@ -40,6 +40,9 @@ function segment(a,b,parts) {
                 if (!isDevice(part)) continue;
                 const vertical=part.rot%180!==0;
                 const rx=vertical ? 28 : 55, ry=vertical ? 55 : 28;
+                if (!vertical && Math.min(p.x,q.x)<part.x+68 && Math.max(p.x,q.x)>part.x-68 &&
+                    Math.min(p.y,q.y)<part.y+48 && Math.max(p.y,q.y)>part.y-48 &&
+                    p.y===q.y && p.y!==part.y) cost+=250;
                 if (Math.min(p.x,q.x)<part.x+rx && Math.max(p.x,q.x)>part.x-rx &&
                     Math.min(p.y,q.y)<part.y+ry && Math.max(p.y,q.y)>part.y-ry)
                     cost+=5000;
@@ -105,6 +108,13 @@ export function wireFlows(doc,pins,currents) {
         edges.delete(w);
         links.get(other).delete(w);
         queue.push(other);
+    }
+    // 仅有一个接地点时它只是参考电位，其唯一引线中没有净电流。
+    const grounds=doc.parts.filter(p=>p.kind==="G");
+    if (grounds.length===1) {
+        const key=grounds[0].id+".a";
+        const wires=doc.wires.filter(w=>w.a===key || w.b===key);
+        if (wires.length===1) result.set(wires[0].id,0);
     }
     return result;
 }
