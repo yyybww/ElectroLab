@@ -1,6 +1,7 @@
 import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
 import {fromRows} from "./presets.mjs";
 import {partLabel,titles,units,esc} from "./render.mjs";
+import {mountScope} from "./scope.mjs";
 import {mountCanvas} from "./canvas.mjs";
 
 // 只接受最后一次选择的文件。手动编辑或关闭窗口后，旧的异步读取结果失效。
@@ -54,7 +55,7 @@ function startEditor(root,initial,send) {
     const api={root,get,history:h,selection:null,select,notice,commit,refresh,edit,
         reading:()=>last?.fingerprint===fingerprint()?last:null,
         attachGround:(doc,p)=>{ normalize(doc); setNode(doc,p.id+".b","0"); }};
-    const cv=mountCanvas(api);
+    const cv=mountCanvas(api), scope=mountScope(get);
     const selected=()=>h.doc.parts.find(p=>p.id===api.selection);
     function notice(message,error=false) {
         const el=get("#notice");
@@ -90,6 +91,7 @@ function startEditor(root,initial,send) {
             !answer?"待仿真":answer.error?"检查接线":"仿真完成";
         el.title=answer?.error || "";
         get("#run").disabled=!!running;
+        scope(dirty?null:answer);
     }
     function refresh() {
         const item=selected(), has=!!item, wire=h.doc.wires.find(w=>w.id===api.selection);

@@ -16,7 +16,7 @@ STUDIO = ROOT / "studio"
 
 def _script():
     """按依赖顺序内联同目录的静态 ES 模块，保留组件的默认入口。"""
-    modules = ("graph", "presets", "routing", "labels", "render", "canvas", "app")
+    modules = ("graph", "presets", "routing", "labels", "render", "canvas", "scope", "app")
     sources = []
     for name in modules:
         src = (STUDIO / f"{name}.mjs").read_text()

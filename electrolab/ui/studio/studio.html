@@ -101,6 +101,54 @@
       </div>
     </section>
   </div>
+  <section id="scope" hidden>
+    <div class="apart scope-head">
+      <h2>虚拟示波器 <small id="scope-freq"></small></h2>
+      <div class="row"><span id="div-time"></span>
+        <select id="timebase" aria-label="时间轴范围">
+          <option value=".25">¼ 周期</option><option value=".5">½ 周期</option>
+          <option value="1">1 周期</option><option value="2" selected>2 周期</option>
+          <option value="4">4 周期</option><option value="8">8 周期</option>
+        </select>
+        <label><input type="checkbox" id="cursor"> 光标</label>
+        <button id="zero">回到零时刻</button><button id="pause">暂停</button>
+      </div>
+    </div>
+    <div class="scope-body">
+      <canvas id="trace" aria-label="交流瞬时值波形"></canvas>
+      <div class="channels">
+        <div class="channel">
+          <div class="row"><b>CH1</b><select aria-label="通道 1"></select>
+            <select class="gain" aria-label="通道 1 幅值缩放">
+              <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option>
+              <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+            </select>
+          </div>
+          <small></small><output></output>
+        </div>
+        <div class="channel">
+          <div class="row"><b>CH2</b><select aria-label="通道 2"></select>
+            <select class="gain" aria-label="通道 2 幅值缩放">
+              <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option>
+              <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+            </select>
+          </div>
+          <small></small><output></output>
+        </div>
+        <div class="channel">
+          <div class="row"><b>CH3</b><select aria-label="通道 3"></select>
+            <select class="gain" aria-label="通道 3 幅值缩放">
+              <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option>
+              <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+            </select>
+          </div>
+          <small></small><output></output>
+        </div>
+      </div>
+    </div>
+    <div class="apart scope-foot"><span id="phase-diff"></span><b id="elapsed"></b></div>
+    <p>横轴为电路时间，每 5 秒滚动一个周期。纵轴为瞬时值，中央横线为零。点击波形暂停并拖动 A、B 光标。相位差为正表示超前。</p>
+  </section>
   <div id="ghost" hidden></div>
   <dialog id="modal">
     <div class="apart"><h2 id="modal-title"></h2><button class="dismiss" aria-label="关闭">{{close}}</button></div>

@@ -248,3 +248,20 @@ test("电桥移动桥臂后，竖直电阻读数避开贴近的折线",()=>{
     doc.parts[1].y=120;
     assert.equal(alignment(),"end");
 });
+
+import {instant,phaseDelta} from "../electrolab/ui/studio/scope.mjs";
+
+test("示波器按有效值重建瞬时波形，整周期均方根与求解值一致",()=>{
+    const s={re:3,im:4};
+    assert.equal(instant(s,0),3*Math.SQRT2);
+    assert.ok(Math.abs(instant(s,.25)+4*Math.SQRT2)<1e-12);
+    const mean=Array.from({length:256},(_,i)=>instant(s,i/256)**2).reduce((a,b)=>a+b)/256;
+    assert.ok(Math.abs(Math.sqrt(mean)-5)<1e-12);
+});
+test("相位差区分超前和滞后，穿过 ±180° 正确折返，零信号无相位",()=>{
+    const a={re:1,im:0}, b={re:0,im:1};
+    assert.equal(phaseDelta(a,b),90);
+    assert.equal(phaseDelta(b,a),-90);
+    assert.equal(phaseDelta({re:-1,im:1},{re:-1,im:-1}),90);
+    assert.equal(phaseDelta(a,{re:0,im:0}),null);
+});
