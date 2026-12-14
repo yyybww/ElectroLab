@@ -48,3 +48,10 @@
   .st-key-results { padding: 17px 14px; }
 }
 body:has([data-electrolab-draft]) .st-key-readout { display:none; }
+.st-key-response { background:white; border:1px solid #e1e7f0; border-radius:15px; padding:18px 20px; gap:10px !important; }
+.st-key-response [data-testid="stForm"] { padding:0; border:none; }
+.st-key-response [data-testid="stVerticalBlock"] { gap:10px; }
+@media (max-width: 900px) {
+  .st-key-response [data-testid="stHorizontalBlock"] { flex-wrap:wrap; }
+  .st-key-response [data-testid="stColumn"] { flex:1 1 155px; min-width:0; }
+}
