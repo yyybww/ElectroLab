@@ -71,8 +71,8 @@ def test_reject(bad):
 
 
 def test_subnormal_rate_never_becomes_open_or_divides_by_zero():
-    for beta in ("1e-313", "1e-322"):
-        with pytest.raises(CircuitError, match="负载率"):
+    for beta in ("1e-313", "1e-322", "151"):
+        with pytest.raises(CircuitError, match="负载率.*150%"):
             run(mode="eff", rated=1e-9, beta=beta)
 
 
