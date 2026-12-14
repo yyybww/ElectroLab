@@ -237,7 +237,9 @@ dialog::backdrop { background:#0b254766; }
 #scope .channel small, #scope output { color:#c8d9ed; display:block; margin-top:6px; font-size:12px; font-variant-numeric:tabular-nums; }
 #scope output { color:var(--ch); }
 .scope-foot { color:#235deb; margin-bottom:6px; }
-#studio.expanded #scope { display:none; }
+#studio.expanded #scope, #studio.expanded #instruments { display:none; }
+#studio.expanded.ac-mode { --height:calc(100dvh - 146px); }
+#ac-add { margin-top:8px; }
 @container studio (max-width:860px) {
     .scope-body { grid-template-columns:1fr; }
     .channels { border-radius:0 0 12px 12px; grid-template-rows:auto; }

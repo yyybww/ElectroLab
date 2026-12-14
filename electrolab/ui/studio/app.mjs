@@ -123,6 +123,7 @@ function startEditor(root,initial,send) {
             get("#dc").setAttribute("aria-pressed",String(!ac));
             get("#ac").setAttribute("aria-pressed",String(ac));
             get("#ac-bar").hidden=!ac;
+            get("#ac-add").hidden=!ac;
             get("#motion").parentElement.hidden=ac;
             get("#add-v").lastChild.textContent=ac?"添加交流源":"添加电压源";
         }
@@ -280,6 +281,8 @@ function startEditor(root,initial,send) {
     }
     get("#library").onclick=()=>showTable(false);
     get("#table").onclick=()=>showTable(true);
+    get("#add-c").onclick=()=>cv.create("C",null,true);
+    get("#add-l").onclick=()=>cv.create("L",null,true);
     get("#add-r").onclick=()=>cv.create("R",null,true);
     get("#add-v").onclick=()=>cv.create(isAC()?"AC":"V",null,true);
 

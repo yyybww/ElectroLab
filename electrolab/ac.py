@@ -82,6 +82,9 @@ def _solve(parts, frequency, nodes):
     n = len(nodes)
     matrix = np.zeros((n + len(sources),) * 2, dtype=complex)
     rhs = np.zeros(len(matrix), dtype=complex)
+    # 按叠加前的支路导纳定标，避免并联 LC 的舍入残量被放大为正常行。
+    scales = np.ones(len(matrix))
+    scales[:n] = 0
     z = {}
     for p in parts:
         if p.kind == "AC":
@@ -92,17 +95,18 @@ def _solve(parts, frequency, nodes):
             raise ArithmeticError
         for a, b in ((p.a, p.b), (p.b, p.a)):
             if a != "0":
+                scales[index[a]] += abs(y)
                 matrix[index[a], index[a]] += y
                 if b != "0":
                     matrix[index[a], index[b]] -= y
     for k, p in enumerate(sources, n):
         for node, sign in ((p.a, 1), (p.b, -1)):
             if node != "0":
+                scales[index[node]] = max(scales[index[node]], 1)
                 matrix[index[node], k] = matrix[k, index[node]] = sign
         rhs[k] = cmath.rect(p.value, math.radians(p.phase))
 
     # 行缩放后检查近奇异矩阵，避免把无唯一解的电路显示为巨大读数。
-    scales = np.max(np.abs(matrix), axis=1)
     if not scales.all():
         raise np.linalg.LinAlgError
     scaled = matrix / scales[:, None]

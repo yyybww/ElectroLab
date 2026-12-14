@@ -71,3 +71,32 @@ def test_two_phases():
 def test_invalid(p, f, msg):
     with pytest.raises(CircuitError, match=msg):
         solve_ac([V, p], f)
+
+
+def test_lossless_resonance_cannot_fix_floating_potential():
+    # B 仅通过并联 LC 接到 A，在谐振点净导纳为零，B 的电位无唯一解。
+    parts = [V, P("L", "L", "A", "B", .09), P("C", "C", "A", "B", 1e-8)]
+    f0 = 1 / math.tau / math.sqrt(.09 * 1e-8)
+    with pytest.raises(CircuitError, match="奇异"):
+        solve_ac(parts, f0)
+    assert solve_ac(parts, 1.01*f0).voltages["B"] == pytest.approx(10)
+
+
+@pytest.mark.parametrize("kind,value,imag", [("L", .1, -.1), ("C", 1e-5, .1)])
+def test_parallel_rc_rl(kind, value, imag):
+    r = solve_ac([V, P("R", "R", "A", "0", 50), P("X", kind, "A", "0", value)], F)
+    assert -r.currents["U"] == pytest.approx(complex(.2, imag))
+    assert r.powers["U"] == pytest.approx(complex(-2, 10*imag))
+
+
+def test_reactive_bridge_kcl_kvl():
+    # 两个分压器通过横向桥臂耦合。按实际支路方向手工列式。
+    parts = [V, P("R1", "R", "A", "B", 100), P("C", "C", "B", "0", 1e-5),
+             P("L", "L", "A", "C", .2), P("R2", "R", "C", "0", 80),
+             P("R3", "R", "B", "C", 150)]
+    r = solve_ac(parts, F)
+    b, c = r.voltages["B"], r.voltages["C"]
+    assert (10-b)/100 == pytest.approx(.01j*b + (b-c)/150)
+    assert (10-c)/200j + (b-c)/150 == pytest.approx(c/80)
+    assert r.drops["R1"] + r.drops["R3"] == pytest.approx(r.drops["L"])
+    assert sum(r.powers.values()) == pytest.approx(0)

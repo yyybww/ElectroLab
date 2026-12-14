@@ -156,7 +156,9 @@ export function mountScope(get) {
             if (i) select.add(new Option("关闭","off"));
             data.signals.forEach((s,j)=>select.add(new Option(s.name+" ("+s.unit+")",String(j))));
             const match=[...select.options].find(o=>o.textContent===saved);
-            select.value=match?.value ?? (i===2?"off":String(i));
+            const second=data.signals.findIndex(s=>s.kind==="current");
+            const fallback=i===1 && data.signals[1]?.kind==="drop" ? second:i;
+            select.value=match?.value ?? (i===2?"off":String(fallback));
         });
         refreshTracks();play();
     };

@@ -52,8 +52,8 @@ def ac_parts(rows):
 
 def signals(result):
     """测量名称映射到有效值相量，使用数组保留任意名称。"""
-    return [{"name": f"{label} · {k}", "unit": unit, "re": z.real, "im": z.imag}
-            for label, unit, values in (("节点", "V", result.voltages),
-                                        ("压降", "V", result.drops),
-                                        ("电流", "A", result.currents))
-            for k, z in values.items() if not (label == "节点" and k == "0")]
+    return [{"name": f"{label} · {k}", "kind": kind, "unit": unit, "re": z.real, "im": z.imag}
+            for kind, label, unit, values in (("node", "节点", "V", result.voltages),
+                                              ("drop", "压降", "V", result.drops),
+                                              ("current", "电流", "A", result.currents))
+            for k, z in values.items() if not (kind == "node" and k == "0")]

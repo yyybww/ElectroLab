@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {instant,phaseDelta} from "../electrolab/ui/studio/scope.mjs";
 import {drawScene} from "../electrolab/ui/studio/render.mjs";
 import {addPart,addWire,blank,connectPins,copy,documentText,History,MAX_BYTES,normalize,parseDocument,pinMap,removeItem,rowsOf,setNode} from "../electrolab/ui/studio/graph.mjs";
 import {bindJsonFile} from "../electrolab/ui/studio/app.mjs";
@@ -249,7 +250,6 @@ test("电桥移动桥臂后，竖直电阻读数避开贴近的折线",()=>{
     assert.equal(alignment(),"end");
 });
 
-import {instant,phaseDelta} from "../electrolab/ui/studio/scope.mjs";
 
 test("示波器按有效值重建瞬时波形，整周期均方根与求解值一致",()=>{
     const s={re:3,im:4};

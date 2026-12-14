@@ -13,6 +13,15 @@ def polar(z, unit):
 
 def show_ac(parts, result):
     nodes = "　 · 　".join(f"{escape(k)}　{polar(z, 'V')}" for k, z in result.voltages.items() if k != "0")
+    sources = [p for p in parts if p.kind == "AC"]
+    port = ""
+    if len(sources) == 1:
+        source = sources[0].name
+        delivered = -result.currents[source]
+        if delivered:
+            zin = result.drops[source] / delivered
+            port = (f"<p>负载输入阻抗　Z = U / (−I源) = {polar(zin, 'Ω')}　"
+                    f"（{zin.real:.5g} {zin.imag:+.5g}j Ω）</p>")
     rows = []
     for p in parts:
         k = p.name
@@ -31,6 +40,7 @@ def show_ac(parts, result):
       <div class="apart"><h2>交流稳态 · {quantity(result.frequency, "Hz")}</h2>
         <span class="pass">守恒校验通过</span></div>
       <div class="example"><b>节点有效值与相位</b>　{nodes}</div>
+      {port}
       <div class="scroll"><table><thead><tr><th>元件</th><th>参考方向</th><th>复阻抗 Z</th>
       <th>电压 U</th><th>电流 I</th><th>有功 P</th><th>无功 Q</th><th>视在 |S|</th>
       <th>功率因数</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
@@ -41,6 +51,9 @@ def show_ac(parts, result):
       <p>瞬时值 x(t) = √2 X有效 cos(ωt + φ)。复功率 S = U I* = P + jQ，
       P &gt; 0 表示吸收，Q &gt; 0 表示吸收感性无功，Q &lt; 0 表示容性无功。
       功率因数取 |P|/|S|，视在功率为零时留空。</p>
+      <p>一阶 RC 低通取电容电压，截止频率为 1/(2πRC)。一阶 RL 高通取电感电压，
+      截止频率为 R/(2πL)。串联或并联 RLC 在 f₀ = 1/(2π√(LC)) 时谐振。
+      保持电源电压不变，比较电源电流的峰值和谷值。</p>
       <p>最大节点电流残差 {result.kcl_error:.3g} A　·　复功率总和的模 {result.power_error:.3g} VA</p>
       </details>
     </section>""")
