@@ -1,0 +1,128 @@
+"""单频交流 MNA。内部使用 SI 单位和余弦有效值相量。"""
+import cmath
+from dataclasses import dataclass
+import math
+
+import numpy as np
+
+from .solver import CircuitError, Component, _check_components
+
+
+@dataclass(frozen=True)
+class ACPart(Component):
+    phase: float = 0.0  # 电源初相，单位为度
+
+
+@dataclass(frozen=True)
+class ACResult:
+    frequency: float
+    voltages: dict[str, complex]
+    drops: dict[str, complex]
+    currents: dict[str, complex]
+    impedances: dict[str, complex]
+    powers: dict[str, complex]
+    kcl_error: float
+    power_error: float
+
+    def power_factor(self, name):
+        s = self.powers[name]
+        return abs(s.real) / abs(s) if s else None
+
+
+def angle(z):
+    return math.degrees(cmath.phase(z)) if z else None
+
+
+def _finite(x):
+    return type(x) in (float, int) and abs(x) <= 1e100 and math.isfinite(x)
+
+
+def _validate(parts, frequency):
+    if not _finite(frequency) or frequency <= 0:
+        raise CircuitError("频率必须为有限正数，单位为 Hz。")
+    topology = []
+    for p in parts:
+        if not isinstance(p, ACPart) or p.kind not in ("AC", "R", "L", "C"):
+            raise CircuitError("交流模式仅支持正弦电源、电阻、电感和电容。")
+        if not _finite(p.value) or p.value < 0 or (p.kind != "AC" and not p.value):
+            raise CircuitError(f"{p.name} 参数无效。R、L、C 必须大于零，电源有效值不能为负。")
+        if not _finite(p.phase) or abs(p.phase) > 1e9:
+            raise CircuitError(f"{p.name} 初相角无效。")
+        # 复用已有端点、标识符和接地检查，不在直流求解器中引入复数。
+        topology.append(Component(p.name, "V" if p.kind == "AC" else "R", p.a, p.b, p.value))
+    nodes = _check_components(topology)
+    if not any(p.kind == "AC" for p in parts):
+        raise CircuitError("请添加正弦交流电压源。")
+    return nodes
+
+
+def impedance(p, omega):
+    if p.kind == "R":
+        return complex(p.value)
+    if p.kind == "L":
+        return 1j * omega * p.value
+    return 1 / (1j * omega * p.value)
+
+
+def solve_ac(parts, frequency):
+    parts = list(parts)
+    nodes = _validate(parts, frequency)
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            return _solve(parts, frequency, nodes)
+    except np.linalg.LinAlgError as exc:
+        raise CircuitError("交流矩阵奇异，请检查电源约束冲突、重复电源或无损谐振。") from exc
+    except ArithmeticError as exc:
+        raise CircuitError("交流参数量级异常，请检查频率、元件数值与单位。") from exc
+
+
+def _solve(parts, frequency, nodes):
+    sources = [p for p in parts if p.kind == "AC"]
+    index = {node: i for i, node in enumerate(nodes)}
+    n = len(nodes)
+    matrix = np.zeros((n + len(sources),) * 2, dtype=complex)
+    rhs = np.zeros(len(matrix), dtype=complex)
+    z = {}
+    for p in parts:
+        if p.kind == "AC":
+            continue
+        z[p.name] = impedance(p, math.tau * frequency)
+        y = 1 / z[p.name]
+        if not cmath.isfinite(y) or not y:
+            raise ArithmeticError
+        for a, b in ((p.a, p.b), (p.b, p.a)):
+            if a != "0":
+                matrix[index[a], index[a]] += y
+                if b != "0":
+                    matrix[index[a], index[b]] -= y
+    for k, p in enumerate(sources, n):
+        for node, sign in ((p.a, 1), (p.b, -1)):
+            if node != "0":
+                matrix[index[node], k] = matrix[k, index[node]] = sign
+        rhs[k] = cmath.rect(p.value, math.radians(p.phase))
+
+    # 行缩放后检查近奇异矩阵，避免把无唯一解的电路显示为巨大读数。
+    scales = np.max(np.abs(matrix), axis=1)
+    if not scales.all():
+        raise np.linalg.LinAlgError
+    scaled = matrix / scales[:, None]
+    if np.linalg.cond(scaled) > 1e13:
+        raise np.linalg.LinAlgError
+    x = np.linalg.solve(scaled, rhs / scales)
+    if not np.isfinite(x).all():
+        raise ArithmeticError
+    v = {"0": 0j, **{node: complex(x[i]) for node, i in index.items()}}
+    drops = {p.name: v[p.a] - v[p.b] for p in parts}
+    currents = {p.name: complex(x[k]) for k, p in enumerate(sources, n)}
+    currents.update({name: drops[name] / value for name, value in z.items()})
+    powers = {name: u * currents[name].conjugate() for name, u in drops.items()}
+    balance = dict.fromkeys(v, 0j)
+    for p in parts:
+        balance[p.a] += currents[p.name]
+        balance[p.b] -= currents[p.name]
+    kcl, power = max(map(abs, balance.values())), abs(sum(powers.values()))
+    if (not all(cmath.isfinite(q) for q in [*currents.values(), *powers.values()])
+            or kcl > 1e-12 + 1e-8 * sum(map(abs, currents.values()))
+            or power > 1e-12 + 1e-8 * sum(map(abs, powers.values()))):
+        raise CircuitError("交流解未通过守恒校验，请检查数值量级。")
+    return ACResult(frequency, v, drops, currents, z, powers, kcl, power)
