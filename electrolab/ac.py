@@ -120,6 +120,10 @@ def _solve(parts, frequency, nodes):
     currents = {p.name: complex(x[k]) for k, p in enumerate(sources, n)}
     currents.update({name: drops[name] / value for name, value in z.items()})
     powers = {name: u * currents[name].conjugate() for name, u in drops.items()}
+    # 有限非零阻抗上有压降时，电流和复功率不能因浮点下溢消失。
+    for name in z:
+        if drops[name] and (not currents[name] or not powers[name]):
+            raise CircuitError(f"{name} 的交流结果过小，无法可靠表示。")
     balance = dict.fromkeys(v, 0j)
     for p in parts:
         balance[p.a] += currents[p.name]

@@ -21,7 +21,7 @@ def _script():
     modules = ("graph", "presets", "routing", "labels", "render", "canvas", "scope", "transformer", "app")
     sources = []
     for name in modules:
-        src = (STUDIO / f"{name}.mjs").read_text()
+        src = (STUDIO / f"{name}.mjs").read_text(encoding="utf-8")
         src = re.sub(r'^import \{[^\n]*\} from "\./\w+\.mjs";$', "", src, flags=re.MULTILINE)
         sources.append(re.sub(r"^export (?!default )", "", src, flags=re.MULTILINE))
     return "\n".join(sources)
@@ -29,9 +29,9 @@ def _script():
 
 _studio = st.components.v2.component(
     "electrolab_studio",
-    html=icons((STUDIO / "studio.html").read_text().replace("{{version}}", __version__)),
-    css=(ROOT / "common.css").read_text() + (STUDIO / "studio.css").read_text()
-        + (STUDIO / "transformer.css").read_text(),
+    html=icons((STUDIO / "studio.html").read_text(encoding="utf-8").replace("{{version}}", __version__)),
+    css=(ROOT / "common.css").read_text(encoding="utf-8") + (STUDIO / "studio.css").read_text(encoding="utf-8")
+        + (STUDIO / "transformer.css").read_text(encoding="utf-8"),
     js=_script(),
 )
 

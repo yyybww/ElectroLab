@@ -83,7 +83,7 @@ def save_document(doc, directory=VAULT):
     _require(not directory.is_symlink(), "存档目录不能是符号链接。")
     name = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:12] + ".json"
     temp = directory / (name + ".tmp")
-    with temp.open("x", encoding="utf-8") as f:
+    with temp.open("x", encoding="utf-8", newline="") as f:
         f.write(payload)
     temp.replace(directory / name)
     return name

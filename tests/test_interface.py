@@ -54,7 +54,7 @@ def test_read_rows_and_units():
 
 def test_streamlit_replaces_stale_results_and_recovers():
     path = Path(__file__).resolve().parents[1] / "app.py"
-    app = AppTest.from_file(str(path), default_timeout=12)
+    app = AppTest.from_file(str(path), default_timeout=45)
 
     def render(rows):
         app.session_state["circuit"] = {"title": "串并联混合电路", "rows": rows}

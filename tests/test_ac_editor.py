@@ -36,7 +36,7 @@ def test_ac_archives(tmp_path):
     }
     """
     out = subprocess.run(["node", "--input-type=module", "-e", script],
-                         input=json.dumps(AC_CASES), text=True, capture_output=True,
+                         input=json.dumps(AC_CASES), encoding="utf-8", capture_output=True,
                          cwd=Path(__file__).resolve().parents[1], check=True)
     assert len(out.stdout.splitlines()) == len(AC_CASES)
     for line in out.stdout.splitlines():

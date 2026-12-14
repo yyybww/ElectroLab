@@ -100,3 +100,11 @@ def test_reactive_bridge_kcl_kvl():
     assert (10-c)/200j + (b-c)/150 == pytest.approx(c/80)
     assert r.drops["R1"] + r.drops["R3"] == pytest.approx(r.drops["L"])
     assert sum(r.powers.values()) == pytest.approx(0)
+
+
+@pytest.mark.parametrize("voltage,resistance", [(1e-200, 1), (1e-300, 1e50)])
+def test_ac_resistive_underflow_is_not_reported_as_zero(voltage, resistance):
+    # 非零电压加在有限正电阻上，I = U/R 和 P = U²/R 均应为正。
+    parts = [P("U", "AC", "A", "0", voltage), P("R", "R", "A", "0", resistance)]
+    with pytest.raises(CircuitError, match="过小"):
+        solve_ac(parts, 50)

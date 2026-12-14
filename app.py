@@ -13,7 +13,7 @@ from electrolab.ui.response import show_response
 from electrolab.ui.results import principles, show_results
 
 st.set_page_config(page_title=f"ElectroLab V{__version__} · 电气实验室", page_icon=FAVICON, layout="wide")
-st.html(f'<style>{(ROOT / "common.css").read_text()}\n{(ROOT / "page.css").read_text()}</style>')
+st.html(f'<style>{(ROOT / "common.css").read_text(encoding="utf-8")}\n{(ROOT / "page.css").read_text(encoding="utf-8")}</style>')
 
 state = st.session_state
 receive(state, state.get("studio", {}).get("request"))

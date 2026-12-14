@@ -80,8 +80,10 @@ def show(pid, port, launch):
 
 def existing(action):
     if STATE.exists():
-        data = json.loads(STATE.read_text())
-        pid, port = data["pid"], data["port"]
+        data = json.loads(STATE.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("服务记录无效")
+        pid, port = data.get("pid"), data.get("port")
         if type(pid) is not int or pid < 2 or type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("服务记录无效")
         if owns(pid, port):
@@ -99,7 +101,7 @@ def existing(action):
             return 0
         note(f"上次记录的进程 {pid} 已退出或不匹配，不操作该 PID。")
     if action != "start":
-        note("本项目的 V0.4.1 服务未运行。")
+        note("本项目的服务未运行。")
         return int(action != "stop")
 
 
@@ -147,8 +149,12 @@ def main(action):
                 except subprocess.TimeoutExpired:
                     child.kill()
                     child.wait()
-            if STATE.exists() and json.loads(STATE.read_text())["pid"] == child.pid:
-                STATE.unlink()
+            # 与快速重启互斥，避免旧进程清理掉新实例刚写入的记录。
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if STATE.exists():
+                data = json.loads(STATE.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data.get("pid") == child.pid:
+                    STATE.unlink()
 
 
 if __name__ == "__main__":

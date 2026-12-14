@@ -88,7 +88,7 @@ def test_all_cases_graph_archive_and_netlist_agree():
             console.log(JSON.stringify({doc, rows:rowsOf(doc)}));
         }
     """
-    run = subprocess.run(["node", "--input-type=module", "-e", script], text=True,
+    run = subprocess.run(["node", "--input-type=module", "-e", script], encoding="utf-8",
                          cwd=Path(__file__).resolve().parents[1],
                          input=json.dumps(CASE_ROWS), capture_output=True, check=True)
     outputs = [json.loads(line) for line in run.stdout.splitlines()]
@@ -96,3 +96,11 @@ def test_all_cases_graph_archive_and_netlist_agree():
     for case in outputs:
         title = validate_document(case["doc"])["title"]
         assert case["rows"] == [{**row, "value": str(row["value"])} for row in CASE_ROWS[title]]
+
+
+def test_pretty_archive_exact_byte_limit(tmp_path, document, monkeypatch):
+    payload = json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
+    monkeypatch.setattr("electrolab.storage.MAX_BYTES", len(payload))
+    key = save_document(document, tmp_path)
+    assert (tmp_path / key).read_bytes() == payload
+    assert read_document(key, tmp_path) == document

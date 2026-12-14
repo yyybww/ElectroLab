@@ -8,3 +8,16 @@ __pycache__/
 .streamlit/secrets.toml
 # 本机保存的电路由用户自行决定是否分享
 circuits/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.bundle
+*.zip
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
