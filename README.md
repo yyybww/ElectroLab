@@ -75,7 +75,7 @@ py -3.12 -m venv .venv
 | 计算 | NumPy 求解[直流](electrolab/solver.py)与[交流](electrolab/ac.py)改进节点方程（MNA），检查节点电流和功率守恒。[变压器模型](electrolab/transformer.py) 折算二次阻抗后复用交流求解器 |
 | 分析 | [扫频](electrolab/sweep.py) 逐点求解，Plotly 显示响应。[变压器实验](electrolab/transformer_lab.py) 计算工作点和特性曲线 |
 
-v0.4.2 在 Apple Silicon macOS、Python 3.12.14、Node.js 24.22.3 上通过 **178 项 Python 测试和 21 项前端测试**。其中含 1,000 组固定种子的变压器独立回路对照。Windows x64 已检查 Python 3.12 安装包依赖，尚未在 Windows 实机验收。[GitHub Actions](.github/workflows/tests.yml) 配置了三系统、两个 Python 版本的验证，具体结果以实际运行记录为准。
+v0.4.2 在 Apple Silicon macOS、Python 3.12.14、Node.js 24.22.3 上通过 **178 项 Python 测试和 21 项前端测试**。其中含 1,000 组固定种子的变压器独立回路对照。Windows x64 已检查 Python 3.12 安装包依赖，尚未在 Windows 桌面实机验收。[GitHub Actions](.github/workflows/tests.yml) 配置了三系统、两个 Python 版本的验证，具体结果以实际运行记录为准。
 
 复测需安装 Node.js 24。在项目目录中用上述虚拟环境的解释器执行 `python -m pytest -q` 和 `python tests/smoke_server.py`，再运行 `node --test "tests/*.test.mjs"`。缺少 Node.js 会跳过跨语言检查。详见[验证记录](docs/validation.md)。
 

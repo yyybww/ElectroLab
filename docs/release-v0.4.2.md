@@ -19,6 +19,6 @@ ElectroLab is an AI-assisted educational simulator with a Simplified Chinese int
 
 This release incorporates the post-v0.4.1 macOS launcher fixes, guards against AC underflow and makes UI loading and snapshot sizes consistent across operating systems. DC v2 and AC v3 files remain compatible. Back up `circuits/` before upgrading.
 
-Local macOS arm64 checks passed 178 Python tests and 21 JavaScript tests. Windows wheel metadata was checked, with native Windows execution still pending. Download the source, extract it and follow the README with Python 3.12. No installer or dependencies are bundled. For study only.
+Local macOS arm64 checks passed 178 Python tests and 21 JavaScript tests. Windows wheel metadata was checked, with manual Windows desktop testing still pending. Download the source, extract it and follow the README with Python 3.12. No installer or dependencies are bundled. For study only.
 
 [中文安装](https://github.com/yyybww/ElectroLab/blob/v0.4.2/README.md) · [English installation](https://github.com/yyybww/ElectroLab/blob/v0.4.2/README.en.md)

@@ -9,8 +9,8 @@
 | 安装 | 全新虚拟环境安装，`pip check` 通过。直接依赖固定版本，间接依赖由 pip 解析 |
 | 本地启动 | zsh 语法、HTTP 健康检查、端口回退、重复启动、停止与连续两次重启通过 |
 | 浏览器 | Edge 独立会话中运行直流混联、RC 低通、三通道示波器、扫频、五项变压器实验和直接入口，未观察到页面脚本异常 |
-| Windows | Python 3.12 x64 的 40 个 wheel 已下载并按 Windows 条件检查版本依赖。未运行 Windows 解释器 |
-| CI | Ubuntu、macOS、Windows × Python 3.12、3.13，Node.js 24。配置与本地结果分开记录，未声称托管任务通过 |
+| Windows | Python 3.12 x64 的 40 个 wheel 已下载并按 Windows 条件检查版本依赖。本地未做 Windows 桌面实机验收 |
+| CI | Ubuntu、macOS 15、Windows × Python 3.12、3.13，Node.js 24。详见 [GitHub Actions 实际运行记录](https://github.com/yyybww/ElectroLab/actions/workflows/tests.yml)。Windows 托管测试与桌面实机验收分开记录 |
 
 ## 物理与数值校验
 
