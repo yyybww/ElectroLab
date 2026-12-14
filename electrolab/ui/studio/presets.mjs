@@ -40,8 +40,21 @@ const layouts = {
     },
 };
 
+layouts["RC 低通滤波"]=layouts["RL 高通滤波"]=layouts["串联分压电路"];
+layouts["阻容感混联"]=layouts["串并联混合电路"];
+layouts["纯电阻交流"]={pos:[[0,0,90],[360,0,90]],joints:[["A",0,-120],["0",180,120]],ground:[180,160]};
+layouts["RLC 串联谐振"]={
+    pos:[[0,0,90],[140,-120],[400,-120],[540,0,90]],
+    joints:[["A",0,-120],["C",540,-120],["0",270,120]],ground:[270,160],
+};
+layouts["RLC 并联谐振"]={
+    pos:[[0,0,90],[210,0,90],[420,0,90],[630,0,90]],
+    joints:[["A",0,-120],["A",210,-120],["A",420,-120],["0",210,120],["0",420,120]],ground:[210,160],
+};
+
 export function fromRows(title,rows) {
     const doc = blank(title);
+    if (rows.some(r=>r.kind==="AC")) Object.assign(doc,{version:3,mode:"ac",frequency:"1000"});
     const layout = Object.hasOwn(layouts, title) ? layouts[title] : {};
     const nets = new Map();
     function remember(k,node) {
@@ -52,6 +65,7 @@ export function fromRows(title,rows) {
     rows.forEach((row,i)=>{
         const [x,y,rot=0] = layout.pos?.[i] ?? [(i%5)*200, Math.floor(i/5)*260, 90];
         const p = addPart(doc,row.kind,{x,y},rot);
+        if (p.kind==="AC") p.phase=String(row.phase??0);
         p.name=row.name;
         p.value=String(row.value);
         const [a,b]=endpoints(p);

@@ -4,7 +4,7 @@ import {route,pathData,wireFlows} from "./routing.mjs";
 
 export const esc = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
     .replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-export const titles={R:"电阻", V:"直流电压源", G:"接地", J:"接点"};
+export const titles={R:"电阻", V:"直流电压源",AC:"正弦交流电压源",C:"电容",L:"电感", G:"接地", J:"接点"};
 export function format(value,unit) {
     const n=Number(value);
     if (!Number.isFinite(n)) return String(value);
@@ -13,8 +13,13 @@ export function format(value,unit) {
     const scaled=prefix===undefined ? n : n/10**e;
     return Number(scaled.toPrecision(5)) + " " + (prefix || "") + unit;
 }
+export const units={R:"Ω",V:"V",AC:"V",C:"μF",L:"mH"};
+function componentValue(p) {
+    if (p.kind==="C" || p.kind==="L") return p.value+" "+units[p.kind];
+    return format(p.value,units[p.kind])+(p.kind==="AC"?" ∠"+p.phase+"°":"");
+}
 export function partLabel(p) {
-    return isDevice(p) ? p.name+"  "+format(p.value,p.kind==="V"?"V":"Ω") : titles[p.kind];
+    return isDevice(p) ? p.name+"  "+componentValue(p) : titles[p.kind];
 }
 function label(x,y,text,cls="",align="middle") {
     return `<text x="${x}" y="${y}" text-anchor="${align}" class="${cls}">${esc(text)}</text>`;
@@ -35,16 +40,20 @@ function shape(p,answer,chosen,left) {
     } else if (p.kind==="J") {
         return selected ? `<circle class="selection" cx="${p.x}" cy="${p.y}" r="12"/>` : "";
     } else {
-        const source=p.kind==="V", length=source?26:32;
-        const symbol=source ?
+        const source=p.kind==="V" || p.kind==="AC", length=source?26:p.kind==="C"?7:p.kind==="L"?30:32;
+        const symbol=p.kind==="AC" ?
+            '<circle r="26" class="source"/><path transform="rotate('+(-p.rot)+')" d="M-16 0q8-20 16 0t16 0" class="element"/><path d="M-39 -13h10m-5 -5v10" class="element"/>' :
+            p.kind==="C" ? '<path class="element" d="M-7 -19v38M7 -19v38"/>' :
+            p.kind==="L" ? '<path class="element" d="M-30 0a10 14 0 0 1 20 0 10 14 0 0 1 20 0 10 14 0 0 1 20 0"/>' :
+            source ?
             `<circle r="26" class="source"/><path class="source" stroke-linecap="round" d="M-16 0h10M-11 -5v10${vertical?"M11 -5v10":"M6 0h10"}"/>` :
             '<path class="element" d="M-32 0l5 -11 11 22 11 -22 10 22 11 -22 11 22 5 -11"/>';
-        const arrow=current ? `<path class="flow" d="M-6 -5L6 0L-6 5Z" transform="translate(-45 0) rotate(${current<0?180:0})"/>` : "";
+        const arrow=current && !answer.ac ? `<path class="flow" d="M-6 -5L6 0L-6 5Z" transform="translate(-45 0) rotate(${current<0?180:0})"/>` : "";
         const leads=`M-60 0H${-length}M${length} 0H60`;
         body=`<g transform="${transform}"><rect x="-57" y="-32" width="114" height="64" rx="9" fill="transparent" class="${selected?"selection":""}"/>
-            <path class="lead" d="${leads}"/>${dots(leads,current)}${symbol}${arrow}</g>`;
+            <path class="lead" d="${leads}"/>${dots(leads,answer?.ac?0:current)}${symbol}${arrow}</g>`;
         const reading=current===undefined ? "" : format(Math.abs(current),"A");
-        const value=format(p.value,source?"V":"Ω");
+        const value=componentValue(p);
         if (vertical) {
             const pos=(left?-1:1)*(source?40:31), align=left?"end":"start";
             annotation=label(pos,-11,p.name,"",align)+label(pos,10,value,"value",align)
@@ -77,7 +86,7 @@ function nodeLabels(nodes) {
 export function drawScene(doc,answer,selection,start) {
     const pins=pinMap(doc), paths=new Map(), exits=new Set();
     const readings=answer?.currents ? answer:null;
-    const currents=readings?wireFlows(doc,pins,answer.currents):new Map();
+    const currents=readings && !readings.ac?wireFlows(doc,pins,answer.currents):new Map();
     let html="";
     for (const w of doc.wires) {
         const path=route(pins.get(w.a),pins.get(w.b),w.via,doc.parts,exits);

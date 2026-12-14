@@ -6,6 +6,7 @@ import re
 import streamlit as st
 
 from .. import __version__
+from ..ac_circuits import AC_CASES
 from ..circuits import CASE_ROWS
 from .icons import icon, icons
 
@@ -35,7 +36,7 @@ _studio = st.components.v2.component(
 def studio(answer, reply):
     _studio(
         key="studio",
-        data={"cases": CASE_ROWS, "answer": answer, "reply": reply,
-              "symbols": {k: icon(k) for k in ("V", "R", "trash")}},
+        data={"cases": CASE_ROWS, "acCases": AC_CASES, "answer": answer, "reply": reply,
+              "symbols": {k: icon(k) for k in ("V", "R", "AC", "L", "C", "trash")}},
         on_request_change=lambda: None,
     )

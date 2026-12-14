@@ -201,3 +201,24 @@ dialog::backdrop { background:#0b254766; }
 @container studio (max-width:350px) {
     .version { display:none; }
 }
+#studio .analysis { margin-left:10px; }
+#studio .analysis button { min-width:56px; }
+#ac-bar { margin-bottom:14px; color:#405573; font-size:13px; flex-wrap:wrap; }
+#frequency { width:108px; border:1px solid #d5dfef; border-radius:7px; margin:0 5px; padding:7px; background:white; }
+#studio #instruments { margin-left:auto; color:var(--primary); }
+#studio .tile.C { background:#eeedff; color:#6651bd; }
+#studio .tile.L { background:#dcf6fa; color:#067e99; }
+#studio.ac-mode .palette { gap:6px; }
+#studio.ac-mode .palette button { padding:5px 8px; }
+#studio.ac-mode #inspector { margin-top:12px; padding-top:10px; }
+.phase-field { grid-column:1/-1; justify-content:flex-end; color:#657b94; }
+.phase-field input { max-width:84px; }
+@container studio (max-width:900px) {
+    header nav span, header nav i { display:none; }
+}
+@container studio (max-width:540px) {
+    #studio header { height:auto; min-height:68px; flex-wrap:wrap; padding:8px 0; }
+    #studio .analysis { margin-left:0; }
+    #studio .analysis button { min-width:42px; }
+    #ac-bar span, #ac-bar i { display:none; }
+}

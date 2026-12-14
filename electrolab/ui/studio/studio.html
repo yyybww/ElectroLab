@@ -1,6 +1,6 @@
 <div class="lab" id="studio" tabindex="0">
   <header class="apart">
-    <div class="row brand"><span class="mark">{{mark}}</span><strong>ElectroLab</strong><span class="version">V{{version}}</span><span class="subbrand">直流电路仿真</span></div>
+    <div class="row brand"><span class="mark">{{mark}}</span><strong>ElectroLab</strong><span class="version">V{{version}}</span><div class="tabs row analysis" aria-label="分析模式"><button id="dc">直流</button><button id="ac">交流</button></div></div>
     <nav class="row">
       <button id="new" title="新建空白电路">{{file}}<span>新建</span></button>
       <button id="open" title="打开已保存的电路">{{folder}}<span>打开</span></button>
@@ -9,6 +9,11 @@
       <i></i><button id="help" title="使用指南">{{book}}<span>使用指南</span></button>
     </nav>
   </header>
+  <div id="ac-bar" class="row" hidden>
+    <label>分析频率 <input id="frequency" maxlength="40" aria-label="分析频率"> Hz</label>
+    <i></i><span>电压与电流均为有效值　·　余弦参考</span>
+    <button id="instruments">虚拟示波器 ↓</button>
+  </div>
   <div class="bench">
     <aside>
       <div class="tabs row">
@@ -19,6 +24,9 @@
         <div class="apart caption"><h3>基础元件</h3><small>拖入画布</small></div>
         <div class="palette">
           <button data-kind="R" title="拖拽或点击添加电阻"><span class="tile R">{{R}}</span>电阻<kbd>R</kbd>{{grip}}</button>
+          <button data-kind="AC" hidden><span class="tile">{{AC}}</span>正弦电压源<kbd>AC</kbd>{{grip}}</button>
+          <button data-kind="C" hidden><span class="tile C">{{C}}</span>电容<kbd>C</kbd>{{grip}}</button>
+          <button data-kind="L" hidden><span class="tile L">{{L}}</span>电感<kbd>L</kbd>{{grip}}</button>
           <button data-kind="V" title="拖拽或点击添加直流电压源"><span class="tile V">{{V}}</span>直流电压源<kbd>V</kbd>{{grip}}</button>
           <button data-kind="G" title="拖拽或点击添加接地"><span class="tile G">{{G}}</span>接地<kbd>0</kbd>{{grip}}</button>
         </div>
@@ -99,6 +107,7 @@
     <form id="params" hidden>
       <label>元件名称<input id="name" maxlength="16" required autocomplete="off"></label>
       <label><span id="unit"></span><input id="value" maxlength="40" required autocomplete="off"></label>
+      <label id="phase-label" hidden>初相角（°）<input id="phase" maxlength="40" autocomplete="off"></label>
       <p id="direction"></p>
       <button class="primary">应用修改</button>
     </form>
@@ -120,6 +129,7 @@
       <button class="primary" id="import">{{file}}导入画布</button>
     </section>
     <section id="guide" hidden>
+      <h3>交流分析</h3><p>切换到交流后可选用正弦源、电容和电感。电源输入有效值，双击修改初相。所有电源共用上方的分析频率。画布显示有效值，示波器显示瞬时值。</p>
       <h3>放置与接线</h3><p>从左侧拖入元件，也可以单击添加。点一个端点，再点另一个端点完成布线。途中点击空白处可加拐点。连接到已有导线可分支。交叉处只有实心接点才相连，所有接地端子共用节点 0。</p>
       <h3>编辑与视图</h3><p>拖动元件或接点。双击元件修改名称与数值。选中后按 R 旋转、⌘ D 复制、Delete 删除。⌘ Z 撤销，⇧ ⌘ Z 重做。按 W 布线，按 Esc 取消。滚轮缩放，空白处拖动平移。</p>
       <h3>读懂结果</h3><p>电压源的正端和电阻的起点是端子 a，终点是 b。蓝色为节点对地电压，绿色箭头沿实际电流方向。表中电流以 a 到 b 为正，负功率表示供电。动画只表示方向，速度不代表电流大小。</p>

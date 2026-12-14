@@ -27,7 +27,7 @@ export function labelLayout(doc,pins,paths,voltages) {
                     || doc.parts.some(q=>q!==p && q.kind!=="J" && Math.abs(q.x-x)<94 &&
                         Math.abs(q.y-p.y)<(q.rot%180 ? 98:78));
             };
-            let left=p.kind==="V";
+            let left=p.kind==="V" || p.kind==="AC";
             if (blocked(left) && !blocked(!left)) left=!left;
             if (left) leftLabels.add(p.id);
             boxes.push([p.x-(left?113:0),p.y-28,p.x+(left?0:105),p.y+38]);

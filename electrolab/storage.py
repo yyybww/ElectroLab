@@ -35,7 +35,12 @@ def _position(item):
 def validate_document(doc):
     """允许未完成或电气上有故障的电路，拒绝损坏的结构和未知端点。"""
     _require(isinstance(doc, dict) and doc.get("format") == "ElectroLab"
-             and doc.get("version") == 2, "请选择 ElectroLab V0.2 的电路 JSON。")
+             and doc.get("version") in (2, 3), "请选择 ElectroLab 第 2 或 3 版电路 JSON。")
+    ac = doc["version"] == 3
+    if ac:
+        _require(doc.get("mode") == "ac" and _text(doc.get("frequency"), 40),
+                 "交流文档缺少模式或频率。")
+    devices = ("AC", "R", "C", "L") if ac else ("V", "R")
     _require(_text(doc.get("title"), 60), "电路名称需要 1 至 60 个字符。")
     parts, wires, labels = doc.get("parts"), doc.get("wires"), doc.get("labels")
     _require(isinstance(parts, list) and len(parts) <= MAX_PARTS and
@@ -44,11 +49,14 @@ def validate_document(doc):
     for part in parts:
         _require(_position(part), "元件坐标无效。")
         kind, uid = part.get("kind"), part.get("id")
-        _require(kind in ("V", "R", "G", "J") and part.get("rot") in (0, 90, 180, 270))
+        _require(kind in (*devices, "G", "J") and type(part.get("rot")) in (int, float)
+                 and part.get("rot") in (0, 90, 180, 270))
         _require(_text(uid, 24) and re.fullmatch(r"p[0-9]+", uid) and uid not in ids)
         ids.add(uid)
         terminals.add(uid + ".a")
-        if kind in ("V", "R"):
+        if kind == "AC":
+            _require(_text(part.get("phase"), 40), "交流源缺少初相。")
+        if kind in devices:
             terminals.add(uid + ".b")
             value = part.get("value")
             numeric = type(value) in (float, int) and len(str(value)) <= 40 and isfinite(value)

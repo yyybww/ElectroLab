@@ -1,0 +1,46 @@
+"""交流相量与复功率读数。"""
+from html import escape
+
+import streamlit as st
+
+from ..ac import angle
+from ..formatting import quantity
+
+
+def polar(z, unit):
+    return quantity(abs(z), unit) + (f" ∠ {angle(z):.2f}°" if z else " ∠ —")
+
+
+def show_ac(parts, result):
+    nodes = "　 · 　".join(f"{escape(k)}　{polar(z, 'V')}" for k, z in result.voltages.items() if k != "0")
+    rows = []
+    for p in parts:
+        k = p.name
+        z, s = result.impedances.get(k), result.powers[k]
+        pf = result.power_factor(k)
+        # 理想元件的正交分量仅留计算舍入量时，读数显示为零，守恒仍用原值。
+        active = 0 if p.kind in ("L", "C") else s.real
+        reactive = 0 if p.kind == "R" else s.imag
+        cells = [k, f"{p.a} → {p.b}", polar(z, "Ω") if z is not None else "理想源",
+                 polar(result.drops[k], "V"), polar(result.currents[k], "A"),
+                 quantity(active, "W"), quantity(reactive, "var"), quantity(abs(s), "VA"),
+                 f"{pf:.4f}" if pf is not None else "—"]
+        rows.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
+    st.html(f"""
+    <section class="lab branches principles">
+      <div class="apart"><h2>交流稳态 · {quantity(result.frequency, "Hz")}</h2>
+        <span class="pass">守恒校验通过</span></div>
+      <div class="example"><b>节点有效值与相位</b>　{nodes}</div>
+      <div class="scroll"><table><thead><tr><th>元件</th><th>参考方向</th><th>复阻抗 Z</th>
+      <th>电压 U</th><th>电流 I</th><th>有功 P</th><th>无功 Q</th><th>视在 |S|</th>
+      <th>功率因数</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+      <p>电压与电流以有效值 ∠ 初相角表示。电流正向为 a → b，电压为 Va − Vb。零幅值的相角无定义。</p>
+      <details><summary>计算原理与守恒残差</summary>
+      <p>角频率 ω = 2πf。电阻 Z = R，电感 Z = jωL，电容 Z = 1/(jωC)。
+      将各支路导纳 1/Z 写入节点方程，加入理想电源的电压约束，联立求解复数电压与电流。</p>
+      <p>瞬时值 x(t) = √2 X有效 cos(ωt + φ)。复功率 S = U I* = P + jQ，
+      P &gt; 0 表示吸收，Q &gt; 0 表示吸收感性无功，Q &lt; 0 表示容性无功。
+      功率因数取 |P|/|S|，视在功率为零时留空。</p>
+      <p>最大节点电流残差 {result.kcl_error:.3g} A　·　复功率总和的模 {result.power_error:.3g} VA</p>
+      </details>
+    </section>""")

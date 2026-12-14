@@ -7,6 +7,7 @@ import streamlit as st
 from electrolab import __version__
 from electrolab.bridge import evaluate, receive
 from electrolab.ui import ROOT, studio
+from electrolab.ui.ac_results import show_ac
 from electrolab.ui.icons import FAVICON, image
 from electrolab.ui.results import principles, show_results
 
@@ -26,6 +27,8 @@ with st.container(key="readout"):
           <p>{escape(answer["error"])}</p>
           <p>请修改接线或元件表后点击「运行仿真」。撤销可以恢复修改前的电路。</p>
         </section>""")
+    elif answer.get("ac"):
+        show_ac(parts, result)
     else:
         show_results(parts, result)
         principles(parts, result)

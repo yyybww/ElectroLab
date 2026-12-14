@@ -1,5 +1,7 @@
 """Streamlit 与画布之间只交换显式操作。拖动和缩放不触发 Python 重跑。"""
 
+from .ac import solve_ac
+from .ac_circuits import ac_parts, scalar, signals
 from .circuits import CASE_ROWS, read_rows
 from .solver import CircuitError, solve
 from .storage import MAX_PARTS, VAULT, list_documents, read_document, save_document
@@ -17,7 +19,8 @@ def receive(state, request, directory=VAULT):
     try:
         if op == "run":
             state["circuit"] = {"title": request.get("title"), "rows": request.get("rows"),
-                                "token": token}
+                                "token": token, "mode": request.get("mode", "dc"),
+                                "frequency": request.get("frequency")}
         elif op == "save":
             reply["id"] = save_document(request.get("document"), directory)
         elif op == "list":
@@ -46,6 +49,13 @@ def evaluate(state):
                     type(row.get("value")) not in (str, float, int) or
                     len(str(row["value"])) > 40 for row in rows)):
             raise CircuitError("元件表格式或大小有误，请检查元件名称、端点和数值。")
+        if circuit.get("mode") == "ac":
+            parts = ac_parts(rows)
+            result = solve_ac(parts, scalar(circuit["frequency"], "频率"))
+            answer.update(ac=True, frequency=result.frequency, signals=signals(result),
+                          voltages={k: abs(z) for k, z in result.voltages.items()},
+                          currents={k: abs(z) for k, z in result.currents.items()})
+            return answer, parts, result
         parts = read_rows(rows)
         result = solve(parts)
     except CircuitError as error:

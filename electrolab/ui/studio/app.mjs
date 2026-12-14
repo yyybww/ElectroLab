@@ -1,6 +1,6 @@
 import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
 import {fromRows} from "./presets.mjs";
-import {partLabel,titles,esc} from "./render.mjs";
+import {partLabel,titles,units,esc} from "./render.mjs";
 import {mountCanvas} from "./canvas.mjs";
 
 // 只接受最后一次选择的文件。手动编辑或关闭窗口后，旧的异步读取结果失效。
@@ -46,7 +46,9 @@ function startEditor(root,initial,send) {
     const cases=initial.cases, first=Object.keys(cases)[0];
     const h=new History(fromRows(first,cases[first]));
     const modal=get("#modal"), chooser=get("#case");
-    const fingerprint=()=>JSON.stringify(rowsOf(h.doc));
+    const isAC=()=>h.doc.mode==="ac";
+    const memories={};
+    const fingerprint=()=>JSON.stringify([h.doc.mode,h.doc.frequency,rowsOf(h.doc)]);
     let last={fingerprint:fingerprint(),...initial.answer};
     let waiting=null, processed=null, noticeTimer, editing=null, savedTitle;
     const api={root,get,history:h,selection:null,select,notice,commit,refresh,edit,
@@ -107,10 +109,27 @@ function startEditor(root,initial,send) {
                 device ? "参考方向　"+node(item.id+".a")+" → "+node(item.id+".b"):
                 item.kind==="G"?"参考节点 0 · 0 V":"节点 "+node(item.id+".a");
         }
+        const ac=isAC(), options=ac?initial.acCases:cases;
+        memories[ac?"ac":"dc"]=h.doc;
+        if (chooser.dataset.mode!==(ac?"ac":"dc")) {
+            chooser.dataset.mode=ac?"ac":"dc";
+            chooser.replaceChildren(new Option("自定义电路",""));
+            for (const title of Object.keys(options)) chooser.add(new Option(title,title));
+            root.classList.toggle("ac-mode",ac);
+            for (const b of root.querySelectorAll("[data-kind]"))
+                b.hidden=ac?b.dataset.kind==="V":["AC","C","L"].includes(b.dataset.kind);
+            get("#dc").setAttribute("aria-pressed",String(!ac));
+            get("#ac").setAttribute("aria-pressed",String(ac));
+            get("#ac-bar").hidden=!ac;
+            get("#motion").parentElement.hidden=ac;
+            get("#add-v").lastChild.textContent=ac?"添加交流源":"添加电压源";
+        }
+        if (ac && root.getRootNode().activeElement!==get("#frequency"))
+            get("#frequency").value=h.doc.frequency;
         const custom=chooser.querySelector("option[value='']");
         if (custom) {
             custom.textContent=h.doc.title;
-            custom.hidden=Object.hasOwn(cases,h.doc.title);
+            custom.hidden=Object.hasOwn(options,h.doc.title);
             chooser.value=custom.hidden?h.doc.title:"";
         }
         chooser.title=h.doc.title;
@@ -187,7 +206,9 @@ function startEditor(root,initial,send) {
         editing=id;
         get("#name").value=p.name;
         get("#value").value=p.value;
-        get("#unit").textContent=p.kind==="R"?"阻值（Ω）":"电压（V）";
+        get("#unit").textContent=titles[p.kind]+(p.kind==="AC"?"有效值":"")+"（"+units[p.kind]+"）";
+        get("#phase-label").hidden=p.kind!=="AC";
+        get("#phase").value=p.phase??"0";
         get("#direction").textContent="参考方向　"+h.doc.labels[id+".a"]+" → "+h.doc.labels[id+".b"]+
             (p.kind==="R"?"　1 kΩ 填写 1000":"　起点为正参考端");
         popup("params","编辑"+titles[p.kind]);
@@ -200,7 +221,9 @@ function startEditor(root,initial,send) {
         if (!name || !value) return modalError("请输入名称和数值。");
         if (h.doc.parts.some(p=>p.name===name && p.id!==editing))
             return modalError("该元件名已经使用。");
-        change(doc=>Object.assign(doc.parts.find(p=>p.id===editing),{name,value}),editing);
+        const extra=get("#phase-label").hidden?{}:{phase:get("#phase").value.trim()};
+        if (extra.phase==="") return modalError("请输入初相角。");
+        change(doc=>Object.assign(doc.parts.find(p=>p.id===editing),{name,value,...extra}),editing);
         modal.close();
     };
     function renderTable() {
@@ -213,12 +236,13 @@ function startEditor(root,initial,send) {
             list.innerHTML=parts.map(p=>`<div class="fields" data-row="${p.id}">
                 <div><span class="symbol ${p.kind}">${initial.symbols[p.kind]}</span><input data-field="name" maxlength="16"></div>
                 <input data-field="a" maxlength="16"><input data-field="b" maxlength="16">
-                <div><input data-field="value" maxlength="40"><small>${p.kind==="V"?"V":"Ω"}</small></div>
-                <button title="删除元件">${initial.symbols.trash}</button></div>`).join("");
+                <div><input data-field="value" maxlength="40"><small>${units[p.kind]}</small></div>
+                <button title="删除元件">${initial.symbols.trash}</button>
+                ${p.kind==="AC"?'<div class="phase-field">初相<input data-field="phase" maxlength="40">°</div>':""}</div>`).join("");
         }
         const rows=rowsOf(h.doc);
         [...list.children].forEach((row,i)=>{
-            const data=rows[i], labels={name:"元件名",a:"起点",b:"终点",value:"数值"};
+            const data=rows[i], labels={name:"元件名",a:"起点",b:"终点",value:"数值",phase:"初相"};
             for (const input of row.querySelectorAll("input")) {
                 input.setAttribute("aria-label",data.name+" "+labels[input.dataset.field]);
                 input.value=data[input.dataset.field];
@@ -255,16 +279,34 @@ function startEditor(root,initial,send) {
     get("#library").onclick=()=>showTable(false);
     get("#table").onclick=()=>showTable(true);
     get("#add-r").onclick=()=>cv.create("R",null,true);
-    get("#add-v").onclick=()=>cv.create("V",null,true);
+    get("#add-v").onclick=()=>cv.create(isAC()?"AC":"V",null,true);
 
-    chooser.add(new Option("自定义电路",""));
-    for (const title of Object.keys(cases)) chooser.add(new Option(title,title));
+    function switchMode(ac) {
+        if (isAC()===ac) return;
+        const options=ac?initial.acCases:cases, title=Object.keys(options)[0];
+        const doc=memories[ac?"ac":"dc"] || fromRows(title,options[title]);
+        swap(doc,!!doc.parts.length);
+    }
+    get("#ac").onclick=()=>switchMode(true);
+    get("#dc").onclick=()=>switchMode(false);
+    const frequency=get("#frequency");
+    frequency.onchange=()=>{
+        const value=frequency.value.trim();
+        if (!value || !Number.isFinite(Number(value)) || Number(value)<=0) {
+            frequency.value=h.doc.frequency;
+            return notice("频率必须为正数，已还原。",true);
+        }
+        change(doc=>{doc.frequency=value;});
+    };
+    frequency.onkeydown=e=>{
+        if (e.key==="Enter") {frequency.blur();simulate();}
+    };
     function reset() {
-        if (chooser.value) swap(fromRows(chooser.value,cases[chooser.value]));
+        if (chooser.value) swap(fromRows(chooser.value,(isAC()?initial.acCases:cases)[chooser.value]));
     }
     chooser.onchange=reset;
     get("#reset").onclick=get("#reset-table").onclick=reset;
-    get("#new").onclick=()=>swap(blank(),false);
+    get("#new").onclick=()=>swap(isAC()?{...blank(),version:3,mode:"ac",frequency:h.doc.frequency}:blank(),false);
     get("#redo").onclick=()=>back(true);
     get("#undo").onclick=()=>back(false);
     get("#duplicate").onclick=duplicate;
@@ -298,7 +340,7 @@ function startEditor(root,initial,send) {
     function simulate() {
         get("#notice").hidden=true;
         cv.cancel();
-        const token=request("run",{rows:rowsOf(h.doc),title:h.doc.title});
+        const token=request("run",{mode:h.doc.mode??"dc",frequency:h.doc.frequency,rows:rowsOf(h.doc),title:h.doc.title});
         waiting={token,fingerprint:fingerprint()};
         status();
     }

@@ -1,7 +1,7 @@
 // 持久数据只记录元件、端点连线、拐点和节点名。位置相同不意味着导通。
 export const GRID = 20;
 export const copy = value => JSON.parse(JSON.stringify(value));
-export const isDevice = p => p.kind === "R" || p.kind === "V";
+export const isDevice = p => ["R","V","AC","C","L"].includes(p.kind);
 export const endpoints = p => isDevice(p) ? [p.id + ".a", p.id + ".b"] : [p.id + ".a"];
 export const xy = p => ({x:p.x, y:p.y});
 export const dist = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
@@ -32,14 +32,15 @@ export function pinMap(doc) {
     return pins;
 }
 
-export function addPart(doc, kind, pos, rot=kind === "V" ? 90 : 0) {
+export function addPart(doc, kind, pos, rot=["V","AC"].includes(kind) ? 90 : 0) {
     if (doc.parts.length >= 300) throw Error("单个电路最多容纳 300 个元件和接点。");
     const part = {id:uid(doc.parts,"p"), kind, ...xy(pos), rot};
     if (isDevice(part)) {
         let n = 1;
         while (doc.parts.some(p => p.name === kind+n)) n++;
         part.name = kind+n;
-        part.value = kind === "R" ? "1000" : "5";
+        part.value = {R:"1000",V:"5",AC:"10",C:"0.1",L:"10"}[kind];
+        if (kind==="AC") part.phase="0";
     }
     doc.parts.push(part);
     return part;
@@ -110,7 +111,7 @@ export function normalize(doc) {
 }
 export function rowsOf(doc) {
     return doc.parts.filter(isDevice).map(p=>({
-        name:p.name, kind:p.kind, value:p.value,
+        name:p.name, kind:p.kind, value:p.value,...(p.kind==="AC"?{phase:p.phase}:{}),
         a:doc.labels[p.id+".a"], b:doc.labels[p.id+".b"]
     }));
 }
@@ -210,24 +211,34 @@ export function parseDocument(raw) {
     bad(typeof raw==="string" && byteLength(raw)<=MAX_BYTES, "文件不能超过 1 MiB。");
     let d;
     try { d = JSON.parse(raw); } catch { throw Error("JSON 语法有误，请检查文件。"); }
-    bad(d?.format==="ElectroLab" && d.version===2,"请选择 ElectroLab V0.2 的电路 JSON。");
+    bad(d?.format==="ElectroLab" && [2,3].includes(d.version),"请选择 ElectroLab 第 2 或 3 版电路 JSON。");
     const text = (v,n)=>typeof v==="string" && !!v.trim() && v.length<=n;
     const position = pt=>pt && [pt.x,pt.y].every(v=>Number.isFinite(v) && Math.abs(v)<=100000);
     bad(text(d.title,60) && Array.isArray(d.parts) && d.parts.length<=300 &&
         Array.isArray(d.wires) && d.wires.length<=600 && d.labels &&
         typeof d.labels==="object" && !Array.isArray(d.labels));
     const result = blank(d.title), ids = new Set();
+    const ac=d.version===3;
+    if (ac) {
+        bad(d.mode==="ac" && text(d.frequency,40),"交流文档缺少模式或频率。");
+        Object.assign(result,{version:3,mode:"ac",frequency:d.frequency});
+    }
+    const kinds=ac?["AC","R","L","C","G","J"]:["V","R","G","J"];
     function checkId(id,pattern) {
         bad(text(id,24) && pattern.test(id) && !ids.has(id),"元件或导线编号无效。");
         ids.add(id);
     }
     for (const p of d.parts) {
-        bad(position(p) && ["R","V","G","J"].includes(p.kind) && [0,90,180,270].includes(p.rot));
+        bad(position(p) && kinds.includes(p.kind) && [0,90,180,270].includes(p.rot));
         checkId(p.id,/^p[0-9]+$/);
         const part = {id:p.id, kind:p.kind, ...xy(p), rot:p.rot};
         if (isDevice(p)) {
             bad(text(p.name,16) && (text(p.value,40) || Number.isFinite(p.value)),
                 "元件名称或数值格式有误。");
+            if (p.kind==="AC") {
+                bad(text(p.phase,40),"交流源缺少初相。");
+                part.phase=p.phase;
+            }
             part.name=p.name.trim();
             part.value=String(p.value).trim();
         }
