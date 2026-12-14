@@ -59,7 +59,8 @@ for port in (8501, 8502, 8503, 0):
 PY
 )
 url="http://127.0.0.1:$port"
-print "ElectroLab V0.2 即将启动，请访问 $url"
+lab_version=$("$python" -c 'from electrolab import __version__; print(__version__)')
+print "ElectroLab V${lab_version} 即将启动，请访问 $url"
 print '使用时请保留此窗口。按 Control + C 可停止服务。'
 
 if [[ ${ELECTROLAB_NO_OPEN:-0} != 1 ]]; then

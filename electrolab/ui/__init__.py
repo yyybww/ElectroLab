@@ -5,6 +5,7 @@ import re
 
 import streamlit as st
 
+from .. import __version__
 from ..circuits import CASE_ROWS
 from .icons import icon, icons
 
@@ -25,7 +26,7 @@ def _script():
 
 _studio = st.components.v2.component(
     "electrolab_studio",
-    html=icons((STUDIO / "studio.html").read_text()),
+    html=icons((STUDIO / "studio.html").read_text().replace("{{version}}", __version__)),
     css=(ROOT / "common.css").read_text() + (STUDIO / "studio.css").read_text(),
     js=_script(),
 )

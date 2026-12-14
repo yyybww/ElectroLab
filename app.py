@@ -4,12 +4,13 @@ from html import escape
 
 import streamlit as st
 
+from electrolab import __version__
 from electrolab.bridge import evaluate, receive
 from electrolab.ui import ROOT, studio
 from electrolab.ui.icons import FAVICON, image
 from electrolab.ui.results import principles, show_results
 
-st.set_page_config(page_title="ElectroLab · 电气实验室", page_icon=FAVICON, layout="wide")
+st.set_page_config(page_title=f"ElectroLab V{__version__} · 电气实验室", page_icon=FAVICON, layout="wide")
 st.html(f'<style>{(ROOT / "common.css").read_text()}\n{(ROOT / "page.css").read_text()}</style>')
 
 state = st.session_state
