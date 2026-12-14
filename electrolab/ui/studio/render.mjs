@@ -22,7 +22,7 @@ function label(x,y,text,cls="",align="middle") {
 function dots(path,i) {
     return i ? `<path class="dots ${i<0?"back":""}" d="${path}"/>` : "";
 }
-function shape(p,answer,chosen) {
+function shape(p,answer,chosen,left) {
     let body,annotation="";
     const current=answer?.currents?.[p.name];
     const vertical=p.rot%180!==0;
@@ -46,7 +46,7 @@ function shape(p,answer,chosen) {
         const reading=current===undefined ? "" : format(Math.abs(current),"A");
         const value=format(p.value,source?"V":"Ω");
         if (vertical) {
-            const pos=source?-40:31, align=source?"end":"start";
+            const pos=(left?-1:1)*(source?40:31), align=left?"end":"start";
             annotation=label(pos,-11,p.name,"",align)+label(pos,10,value,"value",align)
                 +label(pos,31,reading,"current",align);
         } else {
@@ -58,9 +58,9 @@ function shape(p,answer,chosen) {
         <title>${esc(partLabel(p))}${isDevice(p)?" · 双击编辑":""}</title>${body}${annotation}</g>`;
 }
 
-function nodeLabels(doc,pins,paths,answer) {
+function nodeLabels(nodes) {
     let html="";
-    for (const {x,y,name,value,textWidth} of labelLayout(doc,pins,paths,answer?.voltages)) {
+    for (const {x,y,name,value,textWidth} of nodes) {
         const voltage=value===undefined?"":format(value,"V");
         function tag(withValue) {
             const width=textWidth+20+(withValue?voltage.length*8+15:0);
@@ -75,20 +75,21 @@ function nodeLabels(doc,pins,paths,answer) {
 }
 
 export function drawScene(doc,answer,selection,start) {
-    const pins=pinMap(doc), paths=new Map();
+    const pins=pinMap(doc), paths=new Map(), exits=new Set();
     const readings=answer?.currents ? answer:null;
     const currents=readings?wireFlows(doc,pins,answer.currents):new Map();
     let html="";
     for (const w of doc.wires) {
-        const path=route(pins.get(w.a),pins.get(w.b),w.via,doc.parts);
+        const path=route(pins.get(w.a),pins.get(w.b),w.via,doc.parts,exits);
         paths.set(w.id,path);
         const d=pathData(path);
         html+=`<g data-wire="${w.id}" class="link ${selection===w.id?"selected":""}">
             <path class="wire-back" d="${d}"/><path class="wire" d="${d}"/>
             ${dots(d,currents.get(w.id))}<path class="wire-hit" d="${d}"/></g>`;
     }
-    for (const p of doc.parts) html+=shape(p,readings,selection);
-    html+=nodeLabels(doc,pins,paths,readings);
+    const {nodes,leftLabels}=labelLayout(doc,pins,paths,readings?.voltages);
+    for (const p of doc.parts) html+=shape(p,readings,selection,leftLabels.has(p.id));
+    html+=nodeLabels(nodes);
     const busy=new Set(doc.wires.flatMap(w=>[w.a,w.b]));
     for (const [k,pin] of pins) {
         const joint=pin.part.kind==="J", node=doc.labels[k];

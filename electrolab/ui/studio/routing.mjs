@@ -16,8 +16,14 @@ function simplify(points) {
     return out;
 }
 
+// 同一接点的几条线尽量从不同方向引出，否则重叠线段会掩盖真实分支。
+function jointExit(pin,next) {
+    if (pin.part?.kind==="J" && next)
+        return pin.key+":"+Math.sign(next.x-pin.x)+","+Math.sign(next.y-pin.y);
+}
+
 // 在直线、两种直角、折返和外围路径中，优先选择不穿过元件、折点少的线路。
-function segment(a,b,parts) {
+function segment(a,b,parts,exits) {
     const stub = p=>({x:p.x + (p.dx||0)*20, y:p.y + (p.dy||0)*20});
     const s=stub(a), t=stub(b);
     const horizontal = x=>[{x,y:s.y},{x,y:t.y}];
@@ -32,6 +38,8 @@ function segment(a,b,parts) {
     for (const bends of options) {
         const path=simplify([a,s,...bends,t,b]);
         let cost=path.length*16;
+        if (exits?.has(jointExit(a,path[1]))) cost+=800;
+        if (exits?.has(jointExit(b,path.at(-2)))) cost+=800;
         for (let i=1;i<path.length;i++) {
             const p=path[i-1], q=path[i], r=path[i-2];
             cost+=dist(p,q);
@@ -53,9 +61,14 @@ function segment(a,b,parts) {
     return winner;
 }
 
-export function route(a,b,via=[],parts=[]) {
+export function route(a,b,via=[],parts=[],exits) {
     const anchors=[a,...via,b];
-    return simplify(anchors.slice(1).flatMap((p,i)=>segment(anchors[i],p,parts)));
+    const path=simplify(anchors.slice(1).flatMap((p,i)=>segment(anchors[i],p,parts,exits)));
+    if (exits && path.length>1) {
+        if (a.part?.kind==="J") exits.add(jointExit(a,path[1]));
+        if (b.part?.kind==="J") exits.add(jointExit(b,path.at(-2)));
+    }
+    return path;
 }
 export const pathData = points => points.map((p,i)=>(i?"L":"M")+p.x+" "+p.y).join(" ");
 

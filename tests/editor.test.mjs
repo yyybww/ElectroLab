@@ -216,3 +216,35 @@ test("手工拐点经过保存、读取和重新布线后仍在折线上",()=>{
     assert.deepEqual(doc.wires,reloaded.wires);
     assert.ok(path.some(p=>p.y===-140));
 });
+
+test("沿主线移动实心接点后，接地支线仍在接点处转出",()=>{
+    const doc=blank();
+    addPart(doc,"V",{x:-200,y:0});
+    addPart(doc,"R",{x:200,y:0},90);
+    addPart(doc,"G",{x:0,y:140});
+    const wire=addWire(doc,"p1.b","p2.b");
+    const joint=splitWire(doc,wire.id,drawScene(normalize(doc),null).paths.get(wire.id),{x:0,y:80});
+    const branch=addWire(doc,"p3.a",joint);
+    const rows=rowsOf(normalize(doc));
+    for (const x of [-40,40]) {
+        doc.parts.at(-1).x=x;
+        const path=drawScene(doc,null).paths.get(branch.id);
+        assert.deepEqual(path.at(-1),{x,y:80});
+        assert.equal(path.at(-2).x,x);
+        assert.deepEqual(rowsOf(doc),rows);
+    }
+});
+
+test("电桥移动桥臂后，竖直电阻读数避开贴近的折线",()=>{
+    const doc=blank();
+    addPart(doc,"R",{x:280,y:80},90);
+    addPart(doc,"R",{x:420,y:0});
+    addPart(doc,"J",{x:280,y:0});
+    addWire(doc,"p1.a","p3.a");
+    addWire(doc,"p2.a","p3.a");
+    normalize(doc);
+    const alignment=()=>drawScene(doc,null).html.match(/text-anchor="(\w+)" class="">R1</)[1];
+    assert.equal(alignment(),"start");
+    doc.parts[1].y=120;
+    assert.equal(alignment(),"end");
+});
