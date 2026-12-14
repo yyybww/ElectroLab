@@ -78,11 +78,14 @@ def experiment(values):
             raise CircuitError("感性或容性负载的功率因数应在 0 至 1 之间，不含 1。")
         direction = complex(pf, sign*math.sqrt(1-pf*pf))
         axis, selected = "负载率 β / %", num("beta")
-        if not 0 <= selected <= 150:
+        check_number("负载率", selected, zero=True)
+        if selected > 150:
             raise CircuitError("负载率范围为 0% 至 150%。")
         load = _at_current(t, direction, selected/100)
 
     r = solve_transformer(t, load, voltage=u)
+    if mode == "eff" and abs(abs(r.i2)/t.rated_current - selected/100) > 1e-8:
+        raise CircuitError("工作点负载率复算超出误差范围。")
     samples = []
     warning = ""
     for k in range(61):

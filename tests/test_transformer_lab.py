@@ -68,3 +68,17 @@ def test_unreachable():
 def test_reject(bad):
     with pytest.raises(CircuitError):
         run(**bad)
+
+
+def test_subnormal_rate_never_becomes_open_or_divides_by_zero():
+    for beta in ("1e-313", "1e-322"):
+        with pytest.raises(CircuitError, match="负载率"):
+            run(mode="eff", rated=1e-9, beta=beta)
+
+
+def test_zero_rate_is_open_and_reactive_ideal_has_no_efficiency():
+    zero = run(mode="eff", beta=0)
+    assert zero["z"] is None and zero["point"]["i2"] == 0
+    reactive = run(mode="eff", model="ideal", kind="RC", pf=0)
+    assert reactive["point"]["eta"] is None
+    assert all(p["eta"] is None for p in reactive["samples"])

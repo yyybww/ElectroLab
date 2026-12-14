@@ -96,3 +96,19 @@ def test_short_and_bad_scaling():
             solve_transformer(t, 0)
     with pytest.raises(CircuitError):
         solve_transformer(Transformer(n1=1, n2=1000000, r2=1e-9), 1e-9)
+
+
+def test_seeded_mesh_comparison():
+    from random import Random
+
+    rng = Random(401)
+    for _ in range(1000):
+        t = Transformer(rng.randint(50, 2000), rng.randint(50, 2000),
+                        rng.uniform(10, 400), rng.uniform(.1, 20), False,
+                        *(10**rng.uniform(-2, 1) for _ in range(4)),
+                        10**rng.uniform(3, 6), 10**rng.uniform(2, 5))
+        z = complex(rng.uniform(0, 100), rng.uniform(-100, 100))
+        r = solve_transformer(t, z)
+        ref = theory(t, t.voltage, z)
+        for actual, expected in zip((r.i1, r.i2, r.im, r.e1), ref):
+            assert abs(actual - expected) <= 1e-9 * abs(expected)
