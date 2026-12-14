@@ -136,7 +136,8 @@ dialog::backdrop { background:#0b254766; }
 #studio dialog h3, #studio dialog p { margin-top:12px; }
 #studio dialog .primary { margin-top:18px; width:100%; }
 #studio dialog .modal-error { color:#b1403b; overflow-wrap:anywhere; }
-.modal-error:empty { display:none; }
+.modal-error:empty, #file-note:empty { display:none; }
+#file-note { overflow-wrap:anywhere; }
 #studio #files button { margin-top:10px; padding:12px; width:100%; border:1px solid var(--line); justify-content:space-between; }
 #files button span { text-align:left; overflow:hidden; text-overflow:ellipsis; }
 .file-actions { margin:10px 0; }

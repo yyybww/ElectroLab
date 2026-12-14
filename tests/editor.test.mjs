@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {drawScene} from "../electrolab/ui/studio/render.mjs";
-import {addPart,addWire,blank,connectPins,copy,History,normalize,parseDocument,pinMap,removeItem,rowsOf,setNode} from "../electrolab/ui/studio/graph.mjs";
+import {addPart,addWire,blank,connectPins,copy,documentText,History,MAX_BYTES,normalize,parseDocument,pinMap,removeItem,rowsOf,setNode} from "../electrolab/ui/studio/graph.mjs";
+import {bindJsonFile} from "../electrolab/ui/studio/app.mjs";
 import {route,snapPoint,splitWire,wireFlows} from "../electrolab/ui/studio/routing.mjs";
 import {fromRows} from "../electrolab/ui/studio/presets.mjs";
 
@@ -108,6 +109,59 @@ test("未知版本、悬空端点、非有限坐标与重复编号不能导入",
     assert.throws(()=>parseDocument("{"));
 });
 
+
+test("选错文件不能误导入旧内容，可重选、取消或改用粘贴",async()=>{
+    const input={}, source={}, submit={}, note={}, modal=new EventTarget();
+    const controls={"#file-input":input,"#source":source,"#import":submit,
+        "#file-note":note,"#browse":{},"#modal":modal};
+    let error;
+    const init=bindJsonFile(s=>controls[s],msg=>{ error=msg; });
+    const select=(...files)=>{ input.files=files; return input.onchange(); };
+    const file=new File([documentText(sample())],"混联.json");
+    init(documentText(blank()));
+    await select(file);
+    assert.match(note.textContent,/混联.json/);
+    assert.equal(input.value,"");
+    await select();
+    assert.equal(source.value,await file.text());
+    for (const bad of [new File(["{"],"坏文件.json"), {size:MAX_BYTES+1}]) {
+        await select(bad);
+        assert.ok(error && submit.disabled);
+        assert.equal(source.value,"");
+        await select(file);
+        assert.ok(!error && !submit.disabled);
+    }
+    let finish;
+    const slow={size:10,text:()=>new Promise(resolve=>{ finish=resolve; })};
+    const pending=select(slow);
+    assert.ok(submit.disabled);
+    source.value=documentText(blank("手动粘贴"));
+    source.oninput();
+    finish(await file.text());
+    await pending;
+    assert.equal(parseDocument(source.value).title,"手动粘贴");
+    assert.ok(!error && !submit.disabled && !note.textContent);
+    const closed=select(slow);
+    modal.dispatchEvent(new Event("close"));
+    finish("{");
+    await closed;
+    assert.equal(error,"");
+});
+
+test("大电路自动去掉缩进，1 MiB 上限按 UTF-8 字节计算",()=>{
+    const doc=blank();
+    for (let i=0;i<300;i++) {
+        const p=addPart(doc,"R",{x:i*100,y:0});
+        addWire(doc,p.id+".a",p.id+".b",Array.from({length:64},(_,n)=>({x:i*100+n,y:n})));
+    }
+    normalize(doc);
+    assert.throws(()=>parseDocument(JSON.stringify(doc,null,2)),/1 MiB/);
+    assert.deepEqual(parseDocument(documentText(doc)),doc);
+    const text=documentText(sample());
+    const exact=text.padEnd(text.length+MAX_BYTES-Buffer.byteLength(text));
+    assert.deepEqual(parseDocument(exact),sample());
+    assert.throws(()=>parseDocument(exact+" "),/1 MiB/);
+});
 
 test("向已有端子再次接线生成实心分叉，删除副支路不会破坏原来的回路",()=>{
     const d=blank();

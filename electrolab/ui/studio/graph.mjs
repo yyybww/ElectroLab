@@ -191,11 +191,23 @@ export function setNode(doc, key, label) {
     normalize(doc);
 }
 
+export const MAX_BYTES = 1024*1024;
+const byteLength = text=>new TextEncoder().encode(text).length;
+
+// 缩进可能比电路数据本身占用更多空间。导出的文件也必须能读回。
+export function documentText(doc) {
+    const pretty=JSON.stringify(doc,null,2);
+    if (byteLength(pretty)<=MAX_BYTES) return pretty;
+    const compact=JSON.stringify(doc);
+    if (byteLength(compact)>MAX_BYTES) throw Error("电路文件超过 1 MiB，请简化接线后再导出。");
+    return compact;
+}
+
 export function parseDocument(raw) {
     const bad = (condition,message="文件结构有误，原电路已保留。") => {
         if (!condition) throw Error(message);
     };
-    bad(typeof raw==="string" && new TextEncoder().encode(raw).length<=1048576, "文件需小于 1 MiB。");
+    bad(typeof raw==="string" && byteLength(raw)<=MAX_BYTES, "文件不能超过 1 MiB。");
     let d;
     try { d = JSON.parse(raw); } catch { throw Error("JSON 语法有误，请检查文件。"); }
     bad(d?.format==="ElectroLab" && d.version===2,"请选择 ElectroLab V0.2 的电路 JSON。");

@@ -52,6 +52,17 @@ def test_broken_archive(tmp_path, document):
     assert len(list(tmp_path.iterdir())) == 1
 
 
+def test_large_archive_round_trip(tmp_path, document, monkeypatch):
+    compact = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
+    monkeypatch.setattr("electrolab.storage.MAX_BYTES", len(compact))
+    name = save_document(document, tmp_path)
+    assert read_document(name, tmp_path) == document
+    document["title"] += "甲"
+    with pytest.raises(CircuitError, match="1 MiB"):
+        save_document(document, tmp_path)
+    assert len(list(tmp_path.iterdir())) == 1
+
+
 def test_simulation_response_tracks_requests():
     state = {}
     for token, title in enumerate(["故障 · 悬浮节点", "串联分压电路"]):

@@ -68,7 +68,9 @@ def validate_document(doc):
 
 def save_document(doc, directory=VAULT):
     payload = json.dumps(validate_document(doc), ensure_ascii=False, allow_nan=False, indent=2)
-    _require(len(payload.encode()) <= MAX_BYTES, "电路文件不能超过 1 MiB。")
+    if len(payload.encode()) > MAX_BYTES:
+        payload = json.dumps(doc, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        _require(len(payload.encode()) <= MAX_BYTES, "电路文件不能超过 1 MiB。")
     directory.mkdir(exist_ok=True)
     _require(not directory.is_symlink(), "存档目录不能是符号链接。")
     name = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:12] + ".json"

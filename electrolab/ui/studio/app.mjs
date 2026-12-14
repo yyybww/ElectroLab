@@ -1,7 +1,45 @@
-import {blank,copy,History,isDevice,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
+import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
 import {fromRows} from "./presets.mjs";
 import {partLabel,titles,esc} from "./render.mjs";
 import {mountCanvas} from "./canvas.mjs";
+
+// 只接受最后一次选择的文件。手动编辑或关闭窗口后，旧的异步读取结果失效。
+export function bindJsonFile(get,modalError) {
+    const input=get("#file-input"), source=get("#source"), submit=get("#import"), note=get("#file-note");
+    let revision=0;
+    function update() {
+        revision++;
+        submit.disabled=!source.value.trim();
+        note.textContent="";
+        modalError("");
+    }
+    source.oninput=update;
+    get("#modal").addEventListener("close",()=>{ revision++; });
+    get("#browse").onclick=()=>input.click();
+    input.onchange=async()=>{
+        const file=input.files[0];
+        if (!file) return;
+        input.value="";
+        source.value="";
+        update();
+        const pending=revision;
+        note.textContent="正在读取文件…";
+        try {
+            if (file.size>MAX_BYTES) throw Error("文件不能超过 1 MiB。");
+            const text=await file.text();
+            if (pending!==revision) return;
+            parseDocument(text);
+            source.value=text;
+            update();
+            note.textContent="已读取「"+file.name+"」，点击「导入画布」应用。";
+        } catch(error) {
+            if (pending!==revision) return;
+            note.textContent="";
+            modalError(error.message);
+        }
+    };
+    return text=>{ source.value=text; update(); };
+}
 
 function startEditor(root,initial,send) {
     const get=selector=>root.querySelector(selector);
@@ -293,25 +331,20 @@ function startEditor(root,initial,send) {
             files.append(b);
         }
     }
+    const setSource=bindJsonFile(get,modalError);
     get("#json").onclick=()=>{
-        get("#source").value=JSON.stringify(h.doc,null,2);
         popup("json-panel","导入与导出 JSON");
-    };
-    get("#browse").onclick=()=>get("#file-input").click();
-    get("#file-input").onchange=async e=>{
-        const file=e.target.files[0];
-        if (!file) return;
-        e.target.value="";
         try {
-            if (file.size>1048576) throw Error("文件需小于 1 MiB。");
-            const text=await file.text();
-            parseDocument(text);
-            get("#source").value=text;
-            modalError("");
-        } catch(error) { modalError(error.message); }
+            setSource(documentText(h.doc));
+            get("#download").disabled=false;
+        } catch(error) {
+            setSource("");
+            get("#download").disabled=true;
+            modalError(error.message);
+        }
     };
     get("#download").onclick=()=>{
-        const contents=JSON.stringify(h.doc,null,2);
+        const contents=documentText(h.doc);
         const url=URL.createObjectURL(new Blob([contents],{type:"application/json"}));
         const a=document.createElement("a");
         a.href=url;
