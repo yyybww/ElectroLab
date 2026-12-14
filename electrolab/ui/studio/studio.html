@@ -1,6 +1,6 @@
 <div class="lab" id="studio" tabindex="0">
   <header class="apart">
-    <div class="row brand"><span class="mark">{{mark}}</span><strong>ElectroLab</strong><span class="version">V{{version}}</span><div class="tabs row analysis" aria-label="分析模式"><button id="dc">直流</button><button id="ac">交流</button></div></div>
+    <div class="row brand"><span class="mark">{{mark}}</span><strong>ElectroLab</strong><span class="version">V{{version}}</span><div class="tabs row analysis" aria-label="分析模式"><button id="dc">直流</button><button id="ac">交流</button><button id="tx" aria-pressed="false">变压器</button></div></div>
     <nav class="row">
       <button id="new" title="新建空白电路">{{file}}<span>新建</span></button>
       <button id="open" title="打开已保存的电路">{{folder}}<span>打开</span></button>
@@ -9,6 +9,17 @@
       <i></i><button id="help" title="使用指南">{{book}}<span>使用指南</span></button>
     </nav>
   </header>
+  <section id="tx-lab" hidden>
+    <div class="apart tx-head"><h2>单相变压器实验</h2><div class="row">
+      <small>50 Hz　·　正弦稳态</small><button id="tx-reset">{{reset}}恢复默认</button>
+      <button id="tx-scope">虚拟示波器 ↓</button></div></div>
+    <div id="tx-modes" class="row"></div>
+    <div class="tx-grid">
+      <div class="tx-card" id="tx-settings"></div>
+      <div id="tx-output" aria-live="polite"></div>
+    </div>
+    <div id="tx-analysis"></div>
+  </section>
   <div id="ac-bar" class="row" hidden>
     <label>分析频率 <input id="frequency" maxlength="40" aria-label="分析频率"> Hz</label>
     <i></i><span>电压与电流均为有效值　·　余弦参考</span>

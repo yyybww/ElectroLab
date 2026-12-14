@@ -1,4 +1,4 @@
-"""ElectroLab · 直流电路编辑与仿真工作台。"""
+"""ElectroLab · 电路编辑与仿真工作台。"""
 
 from html import escape
 

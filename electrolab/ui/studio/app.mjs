@@ -1,6 +1,7 @@
 import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
 import {fromRows} from "./presets.mjs";
 import {partLabel,titles,units,esc} from "./render.mjs";
+import {mountTransformer} from "./transformer.mjs";
 import {mountScope} from "./scope.mjs";
 import {mountCanvas} from "./canvas.mjs";
 
@@ -56,6 +57,7 @@ function startEditor(root,initial,send) {
         reading:()=>last?.fingerprint===fingerprint()?last:null,
         attachGround:(doc,p)=>{ normalize(doc); setNode(doc,p.id+".b","0"); }};
     const cv=mountCanvas(api), scope=mountScope(get);
+    const lab=mountTransformer(root,get,send,scope,status,isAC);
     const selected=()=>h.doc.parts.find(p=>p.id===api.selection);
     function notice(message,error=false) {
         const el=get("#notice");
@@ -85,13 +87,13 @@ function startEditor(root,initial,send) {
         const dirty=!answer || running;
         // 同步隐藏旧的 Python 表格与图表，避免把前一次读数当成本次结果。
         const host=root.getRootNode().host || root;
-        host.toggleAttribute("data-electrolab-draft",!!dirty);
+        host.toggleAttribute("data-electrolab-draft",!!dirty || lab.active());
         el.className=dirty?"":answer.error?"error":"ok";
         el.textContent=running?"正在求解":!h.doc.parts.length?"空白电路":
             !answer?"待仿真":answer.error?"检查接线":"仿真完成";
         el.title=answer?.error || "";
         get("#run").disabled=!!running;
-        scope(dirty?null:answer);
+        if (!lab.active()) scope(dirty?null:answer);
     }
     function refresh() {
         const item=selected(), has=!!item, wire=h.doc.wires.find(w=>w.id===api.selection);
@@ -287,6 +289,7 @@ function startEditor(root,initial,send) {
     get("#add-v").onclick=()=>cv.create(isAC()?"AC":"V",null,true);
 
     function switchMode(ac) {
+        lab.close();
         if (isAC()===ac) return;
         const options=ac?initial.acCases:cases, title=Object.keys(options)[0];
         const doc=memories[ac?"ac":"dc"] || fromRows(title,options[title]);
@@ -320,7 +323,7 @@ function startEditor(root,initial,send) {
     get("#edit").onclick=()=>edit(api.selection);
     get("#unselect").onclick=()=>{cv.cancel();select(null);};
     root.onkeydown=e=>{
-        if (modal.open || e.isComposing || ["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)) return;
+        if (lab.active() || modal.open || e.isComposing || ["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)) return;
         const key=e.key.toLowerCase(), cmd=e.metaKey||e.ctrlKey;
         if (cmd && key==="z") back(e.shiftKey);
         else if (cmd && key==="y") back(true);
@@ -408,6 +411,7 @@ function startEditor(root,initial,send) {
     }
     get("#import").onclick=()=>load(get("#source").value);
     function update(data) {
+        lab.receive(data.lab);
         const answer=data.answer, reply=data.reply;
         if (waiting && answer.token===waiting.token) {
             last={...answer,fingerprint:waiting.fingerprint};
@@ -432,6 +436,7 @@ function startEditor(root,initial,send) {
     }
     refresh();
     cv.fit();
+    if (initial.startLab) get("#tx").click();
     return update;
 }
 
