@@ -9,15 +9,41 @@ from ..solver import CircuitError
 from ..sweep import sweep
 
 
-def response_chart(points, ratio_unit):
+def _phase_samples(points, unwrap):
+    """仅调整显示。断点同时保留两侧的频率、幅值和相位标记。"""
+    angles = [p.phase if p.magnitude else None for p in points]
+    offset = 0
+    previous = None
+    for i, (p, angle) in enumerate(zip(points, angles)):
+        if angle is None:
+            offset = 0
+        elif previous is not None:
+            step = angle - previous
+            # 相邻两点恰差半周时方向不唯一，孤立的两点也不足以推断跨界趋势。
+            neighbor = ((i >= 2 and angles[i-2] is not None) or
+                        (i+1 < len(angles) and angles[i+1] is not None))
+            if abs(step) >= 180:
+                if unwrap and neighbor and abs(step) > 180:
+                    offset += -360 if step > 0 else 360
+                else:
+                    yield None, None, None
+                    offset = 0
+        yield p.frequency, None if angle is None else angle + offset, p.magnitude
+        previous = angle
+
+
+def response_chart(points, ratio_unit, *, unwrap=False):
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.08)
+    phases = list(_phase_samples(points, unwrap))
     for row, field, label, suffix, color in (
-        (1, "db", "幅值", "dB", "#235deb"), (2, "phase", "相位", "°", "#008b79")
+        (1, "db", "幅值", "dB", "#235deb"), (2, "phase", "展开相位" if unwrap else "相位主值", "°", "#008b79")
     ):
+        data = phases if field == "phase" else [(p.frequency, p.db, p.magnitude) for p in points]
+        x, y, magnitude = zip(*data)
         fig.add_trace(go.Scatter(
-            x=[p.frequency for p in points], y=[getattr(p, field) for p in points],
+            x=x, y=y, connectgaps=False,
             name=label, mode="lines+markers", line=dict(color=color, width=2.3),
-            marker=dict(size=3), customdata=[p.magnitude for p in points],
+            marker=dict(size=3), customdata=magnitude,
             hovertemplate="%{x:.6g} Hz<br>%{y:.4f} "+suffix+
                           "<br>|H| = %{customdata:.5g} "+ratio_unit+"<extra></extra>",
         ), row=row, col=1)
@@ -65,8 +91,11 @@ def show_response(parts, result, token):
             st.text(f"{choices[target]} / {source}   ·   {len(points)} 点   ·   "
                     f"采样最大值 {peak.magnitude:.5g} {unit} @ {quantity(peak.frequency, 'Hz')}")
             if peak.magnitude:
-                st.plotly_chart(response_chart(points, unit), key="bode",
+                unwrap = st.checkbox("展开相位（按相邻点最短角差估计）", key="unwrap_phase")
+                st.plotly_chart(response_chart(points, unit, unwrap=unwrap), key="bode",
                                 config={"displaylogo": False, "scrollZoom": False})
-                st.caption("悬停读取频点，框选放大，双击复位。相位取主值，零幅值处不绘制 dB 和相角。采样极值受频点间距影响。")
+                st.caption("主值在 ±180° 跨界处断线。展开相位假定相邻真实相位变化小于 180°。"
+                           "零幅值处无相位，之后重新起算。相差恰好 180° 时断线。"
+                           "采样过疏可能漏掉整周或窄峰，请缩小频段或增加频点复核。")
             else:
                 st.info("选定信号在全部频点均为零，无有限分贝值或相位。")
