@@ -82,3 +82,43 @@ def test_zero_rate_is_open_and_reactive_ideal_has_no_efficiency():
     reactive = run(mode="eff", model="ideal", kind="RC", pf=0)
     assert reactive["point"]["eta"] is None
     assert all(p["eta"] is None for p in reactive["samples"])
+
+
+def test_efficiency_load_range_and_open():
+    # U20=23 V，I2N=1 A。R=1 GΩ 对应 2.3e-6%，再轻载就越界。
+    with pytest.raises(CircuitError, match="负载率.*2.3e\\+12.*2.3e-06%.*0%.*空载"):
+        run(mode="eff", model="ideal", beta="1e-9")
+    at_limit = run(mode="eff", model="ideal", beta="2.3e-6")
+    assert at_limit["z"]["re"] == pytest.approx(1e9)
+    assert "2.3e-06%" in at_limit["beta_hint"]
+    assert "1.15e-06%" in run(mode="eff", model="ideal", rated=2)["beta_hint"]
+    assert run(mode="eff", model="ideal", beta=0)["z"] is None
+
+
+@pytest.mark.parametrize("kind", ["RL", "RC"])
+def test_efficiency_limits_both_impedance_components(kind):
+    # cosφ=0.8，sinφ=±0.6，最大分量 0.8|Z| 确定负载率下界。
+    r = run(mode="eff", model="ideal", beta="2e-6", kind=kind)
+    assert "1.84e-06%" in r["beta_hint"]
+    assert abs(r["z"]["im"]) == pytest.approx(6.9e8)
+    assert r["z"]["re"] == pytest.approx(9.2e8)
+    with pytest.raises(CircuitError, match="负载率.*调高"):
+        run(mode="eff", kind=kind, beta="1e-9")
+
+
+def test_efficiency_range_unreachable_or_no_positive_rate():
+    with pytest.raises(CircuitError, match="负载率.*调低.*0%"):
+        run(mode="eff", rated=30, beta=100)
+    with pytest.raises(CircuitError, match="负载率.*没有.*额定.*0%"):
+        run(mode="eff", model="ideal", rated=1e-9, beta=100)
+    empty = run(mode="eff", model="ideal", rated=1e-9, beta=0)
+    assert empty["z"] is None and "没有" in empty["beta_hint"]
+
+
+def test_efficiency_minimum_impedance_and_partial_scan():
+    # 1e-8 V、变比 10、I2N=1 A，最小允许电阻 1e-9 Ω 限定上界 100%。
+    with pytest.raises(CircuitError, match="负载率.*调低.*100%"):
+        run(mode="eff", model="ideal", voltage=1e-8, beta=120)
+    partial = run(mode="eff", model="ideal", rated=1e-7, beta=100)
+    assert partial["samples"][-1]["x"] == 150 and partial["warning"]
+    assert all(p["x"] >= 23 for p in partial["samples"])

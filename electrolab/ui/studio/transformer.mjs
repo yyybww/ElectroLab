@@ -96,7 +96,8 @@ export function mountTransformer(root,get,send,scope,status,isAC) {
             output.innerHTML=`<div class="tx-card"><div class="tx-warn" role="alert">${esc(data.error)}</div></div>`;
             return;
         }
-        output.innerHTML=txReadout(values,data);
+        output.innerHTML=(data.beta_hint ? '<div class="tx-card">'+esc(data.beta_hint)+'</div>' : "")
+            +txReadout(values,data);
         analysis.innerHTML=txPlots(values.mode,data)+txSteps(values,data);
         jump.disabled=false;
         scope(data);

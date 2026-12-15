@@ -8,12 +8,13 @@ from .solver import CircuitError
 
 FREQUENCY = 50
 OMEGA = math.tau * FREQUENCY
+MIN_PARAMETER, MAX_PARAMETER = 1e-9, 1e9
 
 
 def check_number(name, x, *, zero=False, signed=False):
-    if (type(x) not in (int, float) or abs(x) > 1e9 or
+    if (type(x) not in (int, float) or abs(x) > MAX_PARAMETER or
             not math.isfinite(x) or (x < 0 and not signed) or
-            (abs(x) < 1e-9 and not (zero and x == 0))):
+            (abs(x) < MIN_PARAMETER and not (zero and x == 0))):
         limits = "绝对值须在 10⁻⁹ 至 10⁹" if signed else "须在 10⁻⁹ 至 10⁹"
         raise CircuitError(f"{name} {limits} 之间{'或为零' if zero else ''}。")
 
