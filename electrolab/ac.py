@@ -5,7 +5,8 @@ import math
 
 import numpy as np
 
-from .solver import CircuitError, Component, _check_components
+from .solver import (CircuitError, Component, _check_components,
+                     _check_reference_change, _retry_reference)
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,11 @@ def solve_ac(parts, frequency):
         raise CircuitError("交流参数量级异常，请检查频率、元件数值与单位。") from exc
 
 
-def _solve(parts, frequency, nodes):
+def source_phasor(source):
+    return cmath.rect(source.value, math.radians(source.phase))
+
+
+def _solve(parts, frequency, nodes, ground="0", original=None):
     sources = [p for p in parts if p.kind == "AC"]
     index = {node: i for i, node in enumerate(nodes)}
     n = len(nodes)
@@ -94,17 +99,17 @@ def _solve(parts, frequency, nodes):
         if not cmath.isfinite(y) or not y:
             raise ArithmeticError
         for a, b in ((p.a, p.b), (p.b, p.a)):
-            if a != "0":
+            if a in index:
                 scales[index[a]] += abs(y)
                 matrix[index[a], index[a]] += y
-                if b != "0":
+                if b in index:
                     matrix[index[a], index[b]] -= y
     for k, p in enumerate(sources, n):
         for node, sign in ((p.a, 1), (p.b, -1)):
-            if node != "0":
+            if node in index:
                 scales[index[node]] = max(scales[index[node]], 1)
                 matrix[index[node], k] = matrix[k, index[node]] = sign
-        rhs[k] = cmath.rect(p.value, math.radians(p.phase))
+        rhs[k] = source_phasor(p)
 
     # 行缩放后检查近奇异矩阵，避免把无唯一解的电路显示为巨大读数。
     if not scales.all():
@@ -115,8 +120,18 @@ def _solve(parts, frequency, nodes):
     x = np.linalg.solve(scaled, rhs / scales)
     if not np.isfinite(x).all():
         raise ArithmeticError
-    v = {"0": 0j, **{node: complex(x[i]) for node, i in index.items()}}
-    drops = {p.name: v[p.a] - v[p.b] for p in parts}
+    local = {ground: 0j, **{node: complex(x[i]) for node, i in index.items()}}
+    retry = _retry_reference(sources, rhs[n:], local, ground)
+    if retry is not None:
+        # 重解整个网络，让测量信号和参考源使用同一组局部电位。
+        nodes = ["0" if node == retry else node for node in nodes]
+        return _solve(parts, frequency, nodes, retry, local)
+    if original is not None:
+        _check_reference_change(parts, original, local)
+    drops = {p.name: local[p.a] - local[p.b] for p in parts}
+    v = {node: value - local["0"] for node, value in local.items()}
+    if not all(map(cmath.isfinite, v.values())):
+        raise CircuitError("对地电压超出可表示范围。")
     currents = {p.name: complex(x[k]) for k, p in enumerate(sources, n)}
     currents.update({name: drops[name] / value for name, value in z.items()})
     powers = {name: u * currents[name].conjugate() for name, u in drops.items()}

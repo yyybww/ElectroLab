@@ -11,6 +11,9 @@ from typing import Iterable
 import numpy as np
 
 
+SOURCE_RTOL = 1e-9  # 对每个源自身的电压或相量取相对误差，不设绝对下限。
+
+
 class CircuitError(ValueError):
     """可直接展示给学习者的电路错误。"""
 
@@ -180,10 +183,11 @@ def _linear_solve(matrix, rhs, parts, nodes, sources, ground):
 
 def _retry_reference(sources, expected, potentials, ground):
     """逐源比较有符号压差（交流为相量）。仅对可能来自大数相减的误差换参考点一次。"""
+    # 四个浮点间距只用于决定能否重试，第二次求解仍须通过原相对误差检查。
     for source, target in zip(sources, expected, strict=True):
         a, b = potentials[source.a], potentials[source.b]
         error = abs((a - b) - target)
-        if error <= 1e-9 * abs(target):
+        if error <= SOURCE_RTOL * abs(target):
             continue
         if (ground == "0" and "0" not in (source.a, source.b)
                 and error <= 4 * max(ulp(abs(a)), ulp(abs(b)))):
@@ -198,7 +202,7 @@ def _check_reference_change(parts, original, local):
         before = original[a] - original[b]
         after = local[a] - local[b]
         spacing = max(ulp(abs(original[a])), ulp(abs(original[b])))
-        if abs(after - before) > max(4 * spacing, 1e-9 * abs(before)):
+        if abs(after - before) > max(4 * spacing, SOURCE_RTOL * abs(before)):
             raise CircuitError(f"{label} 换参考点前后的电压不一致，精度不足。")
 
     for node in original:
