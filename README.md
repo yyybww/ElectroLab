@@ -6,6 +6,8 @@ ElectroLab 是面向电气工程教学与自学的本地仿真软件。你可以
 
 ![v0.4.2 直流工作台，12 V 混联电路的干路电流为 6 mA，B 点为 6 V](docs/screenshots/dc.png)
 
+**v0.4.3 · 数值精度与计算可靠性**　直流计算会复核局部压降和节点电流，交流可区分开路与精度不足，扫频相位跨界时自动断线。[版本说明与已知限制](docs/release-v0.4.3.md) · [Windows 安装及验收](docs/windows-v0.4.3.md)
+
 ## 可以做哪些实验
 
 | 工作台 | 可以操作的内容 | 一个可核对的结果 |
@@ -18,7 +20,7 @@ ElectroLab 是面向电气工程教学与自学的本地仿真软件。你可以
 
 ## 安装与启动
 
-下载 v0.4.2 源码 ZIP 并完整解压，或用 Git 检出对应标签。打开终端进入含 `app.py` 和 `requirements.txt` 的目录。建议使用 **64 位 Python 3.12**，首次安装需要联网。可从 [Python 官网](https://www.python.org/downloads/) 安装。无需安装 Node.js 即可运行应用。
+将 v0.4.3 源码 ZIP 完整解压到可写的新文件夹。升级前备份旧目录的 `circuits/`，可通过 JSON 导入旧电路。打开终端进入含 `app.py` 和 `requirements.txt` 的目录。建议使用 **64 位 Python 3.12**，首次安装需要联网。可从 [Python 官网](https://www.python.org/downloads/) 安装。无需安装 Node.js 即可运行应用。
 
 ### macOS
 
@@ -75,7 +77,7 @@ py -3.12 -m venv .venv
 | 计算 | NumPy 求解[直流](electrolab/solver.py)与[交流](electrolab/ac.py)改进节点方程（MNA），检查节点电流和功率守恒。[变压器模型](electrolab/transformer.py) 折算二次阻抗后复用交流求解器 |
 | 分析 | [扫频](electrolab/sweep.py) 逐点求解，Plotly 显示响应。[变压器实验](electrolab/transformer_lab.py) 计算工作点和特性曲线 |
 
-v0.4.2 在 Apple Silicon macOS、Python 3.12.14、Node.js 24.22.3 上通过 **178 项 Python 测试和 21 项前端测试**。其中含 1,000 组固定种子的变压器独立回路对照。Windows x64 已检查 Python 3.12 安装包依赖，尚未在 Windows 桌面实机验收。[GitHub Actions](.github/workflows/tests.yml) 配置了三系统、两个 Python 版本的验证，具体结果以实际运行记录为准。
+v0.4.3 在 Apple Silicon macOS、Python 3.12.14、Node.js 24.24.0 上通过 **256 项 Python 测试和 22 项前端测试**，合计 278 项。Windows 桌面验收单独记录。跨平台自动化结果请核对 [Actions](https://github.com/yyybww/ElectroLab/actions/workflows/tests.yml) 中对应提交的六个作业。
 
 复测需安装 Node.js 24。在项目目录中用上述虚拟环境的解释器执行 `python -m pytest -q` 和 `python tests/smoke_server.py`，再运行 `node --test "tests/*.test.mjs"`。缺少 Node.js 会跳过跨语言检查。详见[验证记录](docs/validation.md)。
 
@@ -83,7 +85,7 @@ v0.4.2 在 Apple Silicon macOS、Python 3.12.14、Node.js 24.22.3 上通过 **17
 
 本项目在编码、测试和文档编写中使用了 AI 辅助。数值计算由本地求解器完成，无需 AI 服务或 API 密钥。欢迎附最小电路、预期值和实测值报告问题，请先去掉私人信息。
 
-v0.4.2 聚焦启动可靠性、跨平台兼容与首次开源准备。[v0.4.3 专项](ROADMAP.md)聚焦数值精度与计算可靠性，电动机及其他新功能暂停开发。
+**如何理解读数。** 在大电压上测量微小压差时，请用支路表中的压降复算。两个舍入后的节点电压可能看起来相同。若显示「精度不足」，请先核对单位、量级和参考源，不要把缺失读数当成零。详见[数值限制](docs/release-v0.4.3.md)和[项目路线](ROADMAP.md)。
 
 项目原创部分使用 [MIT 许可证](LICENSE)。第三方依赖和素材说明见 [第三方声明](THIRD_PARTY_NOTICES.md)。
 

@@ -6,6 +6,8 @@ ElectroLab is a local electrical engineering simulator for teaching and self-stu
 
 ![ElectroLab v0.4.2 showing a 12 V DC circuit, 6 mA supply current and 6 V at node B](docs/screenshots/dc.png)
 
+**v0.4.3 · Numerical reliability**　DC analysis checks local voltage drops and node currents. AC analysis distinguishes open circuits from uncertain readings. Phase plots break at the wrap boundary. See the [release notes and limits](docs/release-v0.4.3.md) and [Windows checklist in Chinese](docs/windows-v0.4.3.md).
+
 ## What you can investigate
 
 | Workspace | Tools | Check your prediction |
@@ -18,7 +20,7 @@ ElectroLab models small linear networks in steady state. The scope reconstructs 
 
 ## Installation
 
-Extract the v0.4.2 source archive or check out the corresponding Git tag. Open a terminal in the directory containing `app.py` and `requirements.txt`. Install [64-bit Python 3.12](https://www.python.org/downloads/) and connect to the internet for the first installation. Node.js is only needed for testing.
+Extract the v0.4.3 source ZIP into a new writable folder. Back up the previous `circuits/` folder before upgrading. Import saved circuits using JSON. Open a terminal in the directory containing `app.py` and `requirements.txt`. Install [64-bit Python 3.12](https://www.python.org/downloads/) and connect to the internet for the first installation. Node.js is only needed for testing.
 
 ### macOS
 
@@ -75,7 +77,7 @@ Repeat only the last line on subsequent starts. If `py` is unavailable, check th
 | Computation | NumPy solves real [DC](electrolab/solver.py) and complex [AC](electrolab/ac.py) modified nodal equations with current and power balance checks. The [transformer model](electrolab/transformer.py) refers secondary impedance to the primary |
 | Analysis | [Frequency sweeps](electrolab/sweep.py) solve at each frequency. Plotly displays the response. The [transformer lab](electrolab/transformer_lab.py) computes operating points and sampled curves |
 
-On Apple Silicon macOS with Python 3.12.14 and Node.js 24.22.3, **178 Python tests and 21 JavaScript tests passed**, including a seeded comparison against independent winding equations for 1,000 transformer cases. Windows x64 wheel metadata was checked for Python 3.12. Manual Windows desktop testing is still pending. [CI](.github/workflows/tests.yml) defines six jobs across three operating systems and two Python versions. Check the actual workflow runs for hosted results.
+On Apple Silicon macOS with Python 3.12.14 and Node.js 24.24.0, **256 Python tests and 22 JavaScript tests passed** for v0.4.3. Check all six [CI jobs](https://github.com/yyybww/ElectroLab/actions/workflows/tests.yml) for the exact commit. Windows desktop acceptance is tracked separately.
 
 To reproduce, install Node.js 24. Use the virtual environment's Python for `python -m pytest -q` and `python tests/smoke_server.py`. Run `node --test "tests/*.test.mjs"` from the project root. Without Node.js, pytest skips cross-language checks. See [validation notes](docs/validation.md).
 
@@ -83,7 +85,7 @@ To reproduce, install Node.js 24. Use the virtual environment's Python for `pyth
 
 AI tools assisted with implementation, testing and documentation. The local numerical solvers perform all calculations without an AI service or API key. For bug reports, include a minimal circuit, expected values and observations with private information removed.
 
-v0.4.2 focuses on startup reliability, portability and the first public source release. [v0.4.3](ROADMAP.md) focuses on numerical reliability. Work on the motor module and other new features is paused.
+**Reading small differences.** Two rounded node voltages may look identical. Use the branch voltage drop to check Ohm’s law. If a reading shows 精度不足 (insufficient precision), check the units, scale and reference source. A missing reading does not imply zero. See [numerical limits](docs/release-v0.4.3.md) and the [roadmap](ROADMAP.md).
 
 Original project material is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency and asset details.
 

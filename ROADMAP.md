@@ -6,11 +6,11 @@
 - [x] 检查依赖、存档兼容性、数值边界，补齐中英文说明、真实截图与自动测试配置。
 - [ ] 核对公开仓库首次 CI 结果并记录 Windows 实机验证情况。
 
-## v0.4.3 · 数值精度与计算可靠性（未发布）
+## v0.4.3 · 数值精度与计算可靠性
 
-三轮已完成八项审核问题的本地修复和回归，独立验收与发布另行安排。见[专项记录](docs/numerical-v0.4.3.md)。电动机及其他新功能冻结，后续版本和时间待定。
+已完成三轮专项修复、第四轮验收后的定点修复和 278 项本地回归。[专项记录](docs/numerical-v0.4.3.md)与[版本说明](docs/release-v0.4.3.md)列出已知限制。电动机及其他新功能继续冻结。
 
-All eight findings have local fixes. Independent acceptance and release are pending. Work on the motor module and other new features is paused.
+Local verification covered all eight findings and the follow-up fixes. Work on new features remains paused.
 
 ## V0.4.1 已完成 · 2026-12-14
 
