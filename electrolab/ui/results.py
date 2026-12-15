@@ -82,13 +82,12 @@ def principles(parts, result):
     example = ""
     if resistor is not None:
         r = resistor
-        va, vb = result.voltages[r.a], result.voltages[r.b]
-        numerator = f'({quantity(va, "V")} − {quantity(vb, "V")})'
-        if result.drops[r.name] != va - vb:
-            numerator = f'局部压降 {quantity(result.drops[r.name], "V")}'
-        example = (f'<div class="example">{escape(r.name)} 的电流<br>'
-                   f'<b>{numerator} ÷ '
-                   f'{quantity(r.value, "Ω")} ≈ {quantity(result.currents[r.name], "A")}</b></div>')
+        # 用求解器保存的支路压降，避免将两个舍入后的节点读数再相减。
+        drop = quantity(result.drops[r.name], "V", 9)
+        resistance = quantity(r.value, "Ω", 9)
+        current = quantity(result.currents[r.name], "A", 9)
+        example = (f'<div class="example">{escape(r.name)} 的电流（{escape(r.a)} → {escape(r.b)}）<br>'
+                   f'<b>支路压降 {drop} ÷ {resistance} ≈ {current}</b></div>')
     st.html(f"""
     <section class="lab card principles">
       <h2>{image('bulb')}计算原理</h2>
