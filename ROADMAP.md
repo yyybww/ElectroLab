@@ -6,11 +6,11 @@
 - [x] 检查依赖、存档兼容性、数值边界，补齐中英文说明、真实截图与自动测试配置。
 - [ ] 核对公开仓库首次 CI 结果并记录 Windows 实机验证情况。
 
-## v0.4.3 · 电动机教学模块（规划中）
+## v0.4.3 · 数值精度与计算可靠性（未发布）
 
-电动机模块已顺延至 v0.4.3，尚未开发。模型范围、实验内容和时间待定。继续优先维护现有电路与存档兼容性。
+首轮仅修复 H-01 和 H-02，见[专项记录](docs/numerical-v0.4.3.md)。电动机及其他新功能冻结，后续版本和时间待定。
 
-The electric motor teaching module is planned for v0.4.3. Scope and dates are open.
+The first v0.4.3 fixes cover numerical reliability. Work on the motor module and other new features is paused.
 
 ## V0.4.1 已完成 · 2026-12-14
 

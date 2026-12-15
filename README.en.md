@@ -83,7 +83,7 @@ To reproduce, install Node.js 24. Use the virtual environment's Python for `pyth
 
 AI tools assisted with implementation, testing and documentation. The local numerical solvers perform all calculations without an AI service or API key. For bug reports, include a minimal circuit, expected values and observations with private information removed.
 
-v0.4.2 focuses on startup reliability, portability and the first public source release. An electric motor teaching module is planned for [v0.4.3](ROADMAP.md). Development has not started.
+v0.4.2 focuses on startup reliability, portability and the first public source release. [v0.4.3](ROADMAP.md) focuses on numerical reliability. Work on the motor module and other new features is paused.
 
 Original project material is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency and asset details.
 
