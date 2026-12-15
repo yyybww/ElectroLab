@@ -8,7 +8,7 @@
 
 ## v0.4.3 · 数值精度与计算可靠性（未发布）
 
-首轮仅修复 H-01 和 H-02，见[专项记录](docs/numerical-v0.4.3.md)。电动机及其他新功能冻结，后续版本和时间待定。
+首轮修复 H-01 和 H-02，第二轮修复 M-01、M-03 和 M-04，见[专项记录](docs/numerical-v0.4.3.md)。电动机及其他新功能冻结，后续版本和时间待定。
 
 The first v0.4.3 fixes cover numerical reliability. Work on the motor module and other new features is paused.
 
