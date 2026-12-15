@@ -265,3 +265,10 @@ test("相位差区分超前和滞后，穿过 ±180° 正确折返，零信号�
     assert.equal(phaseDelta({re:-1,im:1},{re:-1,im:-1}),90);
     assert.equal(phaseDelta(a,{re:0,im:0}),null);
 });
+
+test("导入时区分 JSON 数值下溢、实际零和可留待仿真的文本",()=>{
+    const raw=documentText(sample());
+    assert.throws(()=>parseDocument(raw.replace(/"value"\s*:\s*"12"/,'"value":1e-400')),/过小/);
+    assert.equal(parseDocument(raw.replace(/"value"\s*:\s*"12"/,'"value":0e-400')).parts[0].value,"0");
+    assert.equal(parseDocument(raw.replace('"12"','"1e-400"')).parts[0].value,"1e-400");
+});

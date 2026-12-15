@@ -1,7 +1,7 @@
 """变压器实验的参数、扫描和示波器信号。每个采样点独立求解。"""
 import math
 
-from .ac_circuits import scalar
+from .circuits import scalar
 from .solver import CircuitError
 from .transformer import FREQUENCY, Transformer, check_number, solve_transformer
 
@@ -69,6 +69,8 @@ def experiment(values):
         if not 0 < level <= 100:
             raise CircuitError("低压试验档位应大于 0 且不超过 100%。")
         u = selected = limit * (level/100)
+        if not u:
+            raise CircuitError("低压试验档位换算后的电压过小，无法可靠表示。")
         load = 0
     elif mode == "load":
         axis, selected = "负载导纳 / 设定导纳（%）", 100

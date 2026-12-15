@@ -81,7 +81,10 @@ def solve_ac(parts, frequency):
 
 
 def source_phasor(source):
-    return cmath.rect(source.value, math.radians(source.phase))
+    radians = math.radians(source.phase)
+    if source.phase and not radians:
+        raise CircuitError(f"{source.name} 的非零初相角换算为弧度后过小，无法可靠表示。")
+    return cmath.rect(source.value, radians)
 
 
 def _open_branches(parts, sources, local):

@@ -1,8 +1,8 @@
 """Streamlit 与画布之间只交换显式操作。拖动和缩放不触发 Python 重跑。"""
 
 from .ac import solve_ac
-from .ac_circuits import ac_parts, scalar, signals
-from .circuits import CASE_ROWS, read_rows
+from .ac_circuits import ac_parts, signals
+from .circuits import CASE_ROWS, read_rows, scalar
 from .solver import CircuitError, solve
 from .storage import MAX_PARTS, VAULT, list_documents, read_document, save_document
 

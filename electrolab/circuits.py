@@ -1,6 +1,7 @@
 """内置案例与表格数据转换。"""
 
 from dataclasses import asdict
+from math import isfinite
 
 from .solver import CircuitError, Component
 
@@ -65,13 +66,27 @@ CASES = {
 CASE_ROWS = {title: [asdict(c) for c in parts] for title, parts in CASES.items()}
 
 
+def scalar(value, label, *, limit=40):
+    """保留原始有效数字，以区分写出的零和转换时下溢的非零数。"""
+    try:
+        if type(value) not in (str, int, float) or (limit and len(str(value)) > limit):
+            raise ValueError
+        x = float(value)
+        if not isfinite(x):
+            raise ValueError
+    except (ValueError, OverflowError) as exc:
+        raise CircuitError(f"{label} 需要填写有限实数，请不要附加单位。") from exc
+    if x == 0 and isinstance(value, str):
+        mantissa = value.lower().partition("e")[0]
+        if any(c.isdecimal() and int(c) for c in mantissa):
+            raise CircuitError(f"{label} 的非零输入过小，转换为浮点数会变成零，请调整数值或单位。")
+    return x
+
+
 def read_rows(rows: list[dict]) -> list[Component]:
     parts = []
     for i, row in enumerate(rows, 1):
-        try:
-            value = float(row["value"])
-        except (ValueError, TypeError, OverflowError, KeyError) as error:
-            raise CircuitError(f"第 {i} 行的数值无效。请输入数字，例如 1500 或 1.5e3。") from error
+        value = scalar(row.get("value"), f"第 {i} 行 {row.get('name', '')}")
         fields = [str(row.get(k, "")).strip() for k in ("name", "kind", "a", "b")]
         parts.append(Component(*fields, value))
     return parts

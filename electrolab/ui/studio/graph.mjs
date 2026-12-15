@@ -204,6 +204,10 @@ export function documentText(doc) {
     return compact;
 }
 
+export function underflows(text) {
+    return Number(text)===0 && /[1-9]/.test(text.split(/[eE]/,1)[0]);
+}
+
 export function parseDocument(raw) {
     const bad = (condition,message="文件结构有误，原电路已保留。") => {
         if (!condition) throw Error(message);
@@ -211,6 +215,10 @@ export function parseDocument(raw) {
     bad(typeof raw==="string" && byteLength(raw)<=MAX_BYTES, "文件不能超过 1 MiB。");
     let d;
     try { d = JSON.parse(raw); } catch { throw Error("JSON 语法有误，请检查文件。"); }
+    // JSON.parse 已验证语法。复核未加引号的数字，跳过字符串及其中的转义引号。
+    for (const [token] of raw.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?/g)) {
+        if (token[0]!=='"' && underflows(token)) throw Error("存档中的非零数值过小，无法可靠表示。");
+    }
     bad(d?.format==="ElectroLab" && [2,3].includes(d.version),"请选择 ElectroLab 第 2 或 3 版电路 JSON。");
     const text = (v,n)=>typeof v==="string" && !!v.trim() && v.length<=n;
     const position = pt=>pt && [pt.x,pt.y].every(v=>Number.isFinite(v) && Math.abs(v)<=100000);

@@ -1,7 +1,7 @@
 """交流案例及输入换算。画布电容使用 μF，电感使用 mH。"""
-import math
 
 from .ac import ACPart
+from .circuits import scalar
 from .solver import CircuitError
 
 
@@ -27,24 +27,15 @@ AC_CASES = {
 }
 
 
-def scalar(value, label):
-    try:
-        if type(value) not in (str, int, float) or len(str(value)) > 40:
-            raise ValueError
-        x = float(value)
-        if not math.isfinite(x):
-            raise ValueError
-        return x
-    except (ValueError, OverflowError) as exc:
-        raise CircuitError(f"{label} 需要填写有限实数，请不要附加单位。") from exc
-
-
 def ac_parts(rows):
     parts = []
     for r in rows:
         k = r["kind"]
         scale = {"L": 1e-3, "C": 1e-6}.get(k, 1)
-        value = scalar(r["value"], r["name"]) * scale
+        raw = scalar(r["value"], r["name"])
+        value = raw * scale
+        if raw and not value:
+            raise CircuitError(f"{r['name']} 单位换算后的非零数值过小，无法可靠表示。")
         phase = scalar(r.get("phase", 0), "初相角") if k == "AC" else 0
         parts.append(ACPart(r["name"], k, r["a"], r["b"], value, phase))
     return parts

@@ -3,6 +3,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
+from ..circuits import scalar
 from ..formatting import quantity
 from ..solver import CircuitError
 from ..sweep import sweep
@@ -42,8 +43,8 @@ def show_response(parts, result, token):
             ref, out, lo, hi, size = st.columns([1, 1.7, 1, 1, .9])
             source = ref.selectbox("参考电源", sources)
             target = out.selectbox("测量信号", keys, index=keys.index(default), format_func=choices.get)
-            start = lo.number_input("起始 / Hz", value=10., format="%g")
-            stop = hi.number_input("终止 / Hz", value=100000., format="%g")
+            start = lo.text_input("起始 / Hz", value="10", max_chars=40)
+            stop = hi.text_input("终止 / Hz", value="100000", max_chars=40)
             count = size.selectbox("频点数", [121, 241, 481])
             submit = st.form_submit_button("开始扫频", type="primary")
         st.caption("固定各电源的有效值和初相，按对数频率重新求解。H = 测量相量 / 参考源电压，幅值为 20 log₁₀ |H|。电压比以 1 V/V 为基准，电流比以 1 A/V 为基准。")
@@ -51,7 +52,8 @@ def show_response(parts, result, token):
             st.session_state.pop("response_data", None)
             try:
                 with st.spinner("正在逐点求解…"):
-                    points = sweep(parts, source, target, start, stop, count)
+                    points = sweep(parts, source, target, scalar(start, "起始频率"),
+                                   scalar(stop, "终止频率"), count)
                 st.session_state.response_data = (token, points, source, target)
             except CircuitError as exc:
                 st.warning(str(exc))

@@ -104,3 +104,11 @@ def test_pretty_archive_exact_byte_limit(tmp_path, document, monkeypatch):
     key = save_document(document, tmp_path)
     assert (tmp_path / key).read_bytes() == payload
     assert read_document(key, tmp_path) == document
+
+
+def test_raw_numeric_underflow_in_archive(tmp_path, document):
+    name = save_document(document, tmp_path)
+    path = tmp_path / name
+    path.write_text(json.dumps(document).replace('"4700"', '1e-400'), encoding="utf-8")
+    with pytest.raises(CircuitError, match="过小"):
+        read_document(name, tmp_path)

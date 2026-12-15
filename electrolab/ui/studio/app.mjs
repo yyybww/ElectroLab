@@ -1,4 +1,4 @@
-import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid} from "./graph.mjs";
+import {blank,copy,documentText,History,isDevice,MAX_BYTES,normalize,parseDocument,removeItem,rowsOf,setNode,uid,underflows} from "./graph.mjs";
 import {fromRows} from "./presets.mjs";
 import {partLabel,titles,units,esc} from "./render.mjs";
 import {mountTransformer} from "./transformer.mjs";
@@ -300,7 +300,8 @@ function startEditor(root,initial,send) {
     const frequency=get("#frequency");
     frequency.onchange=()=>{
         const value=frequency.value.trim();
-        if (!value || !Number.isFinite(Number(value)) || Number(value)<=0) {
+        // 下溢时保留原文交给后端报告，避免按回车后用旧频率运行。
+        if (!underflows(value) && (!value || !Number.isFinite(Number(value)) || Number(value)<=0)) {
             frequency.value=h.doc.frequency;
             return notice("频率必须为正数，已还原。",true);
         }

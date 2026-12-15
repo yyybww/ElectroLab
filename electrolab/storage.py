@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
+from .circuits import scalar
 from .solver import CircuitError
 
 VAULT = Path(__file__).resolve().parents[1] / "circuits"
@@ -94,7 +95,9 @@ def read_document(name, directory=VAULT):
     path = directory / name
     _require(not directory.is_symlink() and not path.is_symlink() and path.is_file()
              and path.stat().st_size <= MAX_BYTES, "存档不存在或大小异常。")
-    return validate_document(json.loads(path.read_text(encoding="utf-8")))
+    data = json.loads(path.read_text(encoding="utf-8"),
+                      parse_float=lambda text: scalar(text, "存档数值", limit=None))
+    return validate_document(data)
 
 
 def list_documents(directory=VAULT):
