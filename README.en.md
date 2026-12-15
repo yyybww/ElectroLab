@@ -4,7 +4,7 @@
 
 ElectroLab is a local electrical engineering simulator for teaching and self-study. Build a circuit in the browser, predict a voltage by hand, then compare it with the schematic, waveforms and power table. The interface is in Simplified Chinese. Running the app requires Python and a browser.
 
-![ElectroLab v0.4.2 showing a 12 V DC circuit, 6 mA supply current and 6 V at node B](docs/screenshots/dc.png)
+![ElectroLab v0.4.3 showing a 12 V DC circuit, 6 mA supply current and 6 V at node B](docs/screenshots/dc.png)
 
 **v0.4.3 · Numerical reliability**　DC analysis checks local voltage drops and node currents. AC analysis distinguishes open circuits from uncertain readings. Phase plots break at the wrap boundary. See the [release notes and limits](docs/release-v0.4.3.md) and [Windows checklist in Chinese](docs/windows-v0.4.3.md).
 
