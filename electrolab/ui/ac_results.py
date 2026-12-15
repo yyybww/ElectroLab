@@ -1,4 +1,5 @@
 """交流相量与复功率读数。"""
+import cmath
 from html import escape
 
 import streamlit as st
@@ -18,10 +19,19 @@ def show_ac(parts, result):
     if len(sources) == 1:
         source = sources[0].name
         delivered = -result.currents[source]
-        if delivered:
+        if source in result.open_branches:
+            port = "<p>负载输入阻抗　开路（∞）。电源两端没有返回路径，电流为零，相角无定义。</p>"
+        elif not result.drops[source]:
+            port = "<p>负载输入阻抗　未定义。电源电压为零，无法用电压与电流的比值测量。</p>"
+        elif result.uncertain_source or not delivered:
+            port = "<p>负载输入阻抗　精度不足。端口电流相互抵消或未通过两端复核，无法确定阻抗及电流相角。</p>"
+        else:
             zin = result.drops[source] / delivered
-            port = (f"<p>负载输入阻抗　Z = U / (−I源) = {polar(zin, 'Ω')}　"
-                    f"（{zin.real:.5g} {zin.imag:+.5g}j Ω）</p>")
+            if not cmath.isfinite(zin) or not zin or zin.real < 0:
+                port = "<p>负载输入阻抗　精度不足。比值超出范围或出现不符合无源负载的负实部。</p>"
+            else:
+                port = (f"<p>负载输入阻抗　Z = U / (−I源) = {polar(zin, 'Ω')}　"
+                        f"（{zin.real:.5g} {zin.imag:+.5g}j Ω）</p>")
     rows = []
     for p in parts:
         k = p.name
@@ -34,6 +44,8 @@ def show_ac(parts, result):
                  polar(result.drops[k], "V"), polar(result.currents[k], "A"),
                  quantity(active, "W"), quantity(reactive, "var"), quantity(abs(s), "VA"),
                  f"{pf:.4f}" if pf is not None else "—"]
+        if k == result.uncertain_source:
+            cells[4:] = ["精度不足", "—", "—", "—", "—"]
         rows.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
     st.html(f"""
     <section class="lab branches principles">

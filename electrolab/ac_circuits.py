@@ -56,4 +56,5 @@ def signals(result):
             for kind, label, unit, values in (("node", "节点", "V", result.voltages),
                                               ("drop", "压降", "V", result.drops),
                                               ("current", "电流", "A", result.currents))
-            for k, z in values.items() if not (kind == "node" and k == "0")]
+            for k, z in values.items() if not (kind == "node" and k == "0")
+            and not (kind == "current" and k == result.uncertain_source)]

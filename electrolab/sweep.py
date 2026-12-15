@@ -44,6 +44,8 @@ def sweep(parts, reference, output, start, stop, count):
             target = source_phasor(source)
             if abs(drop - target) > SOURCE_RTOL * abs(target):
                 raise CircuitError("参考源压降与设定相量不符。")
+            if kind == "current" and name == r.uncertain_source:
+                raise CircuitError(f"{name} 的端口电流精度不足，无法确定幅值与相角。")
             signal = values[kind][name]
             ratio = signal / drop
             if not cmath.isfinite(ratio) or (signal and not ratio):

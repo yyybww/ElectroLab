@@ -1,5 +1,6 @@
 """单频交流 MNA。内部使用 SI 单位和余弦有效值相量。"""
 import cmath
+from collections import defaultdict
 from dataclasses import dataclass
 import math
 
@@ -24,6 +25,8 @@ class ACResult:
     powers: dict[str, complex]
     kcl_error: float
     power_error: float
+    open_branches: frozenset[str]
+    uncertain_source: str | None
 
     def power_factor(self, name):
         s = self.powers[name]
@@ -81,6 +84,54 @@ def source_phasor(source):
     return cmath.rect(source.value, math.radians(source.phase))
 
 
+def _open_branches(parts, sources, local):
+    """去掉一条边后两端不再连通，则该边是割边，跨割集的净电流必为零。"""
+    graph = defaultdict(list)
+    for p in parts:
+        graph[p.a].append((p.b, p.name))
+        graph[p.b].append((p.a, p.name))
+    opened = set()
+    for p in parts:
+        seen = {p.a}
+        todo = [p.a]
+        while todo and p.b not in seen:
+            for other, name in graph[todo.pop()]:
+                if name != p.name and other not in seen:
+                    seen.add(other)
+                    todo.append(other)
+        if p.b not in seen:
+            opened.add(p.name)
+            if len(sources) == 1 and p.kind == "AC":
+                # 已排除奇异解。唯一激励无返回路径，两侧的无源网络各自等电位。
+                a, b = local[p.a], local[p.b]
+                for node in local:
+                    local[node] = a if node in seen else b
+                return frozenset(q.name for q in parts)
+    return frozenset(opened)
+
+
+def _check_port(parts, source, currents, opened):
+    """单源端口两侧独立按 KCL 复算，用局部支路电流的浮点间距判断抵消。"""
+    if source.name in opened or not source.value:
+        return None
+    estimates = []
+    for node, sign in ((source.a, -1), (source.b, 1)):
+        terms = [sign * (1 if p.a == node else -1) * currents[p.name]
+                 for p in parts if p != source and node in (p.a, p.b)]
+        total = complex(math.fsum(i.real for i in terms), math.fsum(i.imag for i in terms))
+        spacing = math.ulp(math.fsum(map(abs, terms)))
+        estimates.append((total, spacing))
+    (i, spacing), (j, _) = sorted(estimates, key=lambda item: item[1])
+    if opened:
+        # 悬空支路的舍入噪声可能远大于并联高阻负载的真实电流。
+        currents[source.name] = i
+    raw = currents[source.name]
+    if (not raw or abs(raw) <= 8 * spacing or
+            max(abs(raw - i), abs(raw - j)) > 1e-8 * abs(raw)):
+        return source.name
+    return None
+
+
 def _solve(parts, frequency, nodes, ground="0", original=None):
     sources = [p for p in parts if p.kind == "AC"]
     index = {node: i for i, node in enumerate(nodes)}
@@ -128,12 +179,15 @@ def _solve(parts, frequency, nodes, ground="0", original=None):
         return _solve(parts, frequency, nodes, retry, local)
     if original is not None:
         _check_reference_change(parts, original, local)
-    drops = {p.name: local[p.a] - local[p.b] for p in parts}
+    opened = _open_branches(parts, sources, local)
+    drops = {p.name: 0j if p.name in opened and p.kind != "AC" else local[p.a] - local[p.b]
+             for p in parts}
     v = {node: value - local["0"] for node, value in local.items()}
     if not all(map(cmath.isfinite, v.values())):
         raise CircuitError("对地电压超出可表示范围。")
-    currents = {p.name: complex(x[k]) for k, p in enumerate(sources, n)}
+    currents = {p.name: 0j if p.name in opened else complex(x[k]) for k, p in enumerate(sources, n)}
     currents.update({name: drops[name] / value for name, value in z.items()})
+    uncertain = _check_port(parts, sources[0], currents, opened) if len(sources) == 1 else None
     powers = {name: u * currents[name].conjugate() for name, u in drops.items()}
     # 有限非零阻抗上有压降时，电流和复功率不能因浮点下溢消失。
     for name in z:
@@ -148,4 +202,4 @@ def _solve(parts, frequency, nodes, ground="0", original=None):
             or kcl > 1e-12 + 1e-8 * sum(map(abs, currents.values()))
             or power > 1e-12 + 1e-8 * sum(map(abs, powers.values()))):
         raise CircuitError("交流解未通过守恒校验，请检查数值量级。")
-    return ACResult(frequency, v, drops, currents, z, powers, kcl, power)
+    return ACResult(frequency, v, drops, currents, z, powers, kcl, power, opened, uncertain)

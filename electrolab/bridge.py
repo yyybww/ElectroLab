@@ -54,7 +54,8 @@ def evaluate(state):
             result = solve_ac(parts, scalar(circuit["frequency"], "频率"))
             answer.update(ac=True, frequency=result.frequency, signals=signals(result),
                           voltages={k: abs(z) for k, z in result.voltages.items()},
-                          currents={k: abs(z) for k, z in result.currents.items()})
+                          currents={k: abs(z) for k, z in result.currents.items()
+                                    if k != result.uncertain_source})
             return answer, parts, result
         parts = read_rows(rows)
         result = solve(parts)
