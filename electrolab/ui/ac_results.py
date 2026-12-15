@@ -1,5 +1,6 @@
 """交流相量与复功率读数。"""
 import cmath
+import math
 from html import escape
 
 import streamlit as st
@@ -13,7 +14,12 @@ def polar(z, unit):
 
 
 def show_ac(parts, result):
-    nodes = "　 · 　".join(f"{escape(k)}　{polar(z, 'V')}" for k, z in result.voltages.items() if k != "0")
+    hidden = result.uncertain_signals
+    nodes = "　 · 　".join(
+        f"{escape(k)}　" + ("精度不足" if ("node", k) in hidden else polar(z, "V"))
+        for k, z in result.voltages.items() if k != "0")
+    status = ('<strong>端口精度不足</strong>' if result.uncertain_source
+              else '<span class="pass">守恒校验通过</span>')
     sources = [p for p in parts if p.kind == "AC"]
     port = ""
     if len(sources) == 1:
@@ -27,6 +33,9 @@ def show_ac(parts, result):
             port = "<p>负载输入阻抗　精度不足。端口电流相互抵消或未通过两端复核，无法确定阻抗及电流相角。</p>"
         else:
             zin = result.drops[source] / delivered
+            # 复数相除可能给纯电抗带来末位负实部。仅修正显示，保留原相量。
+            if cmath.isfinite(zin) and zin.imag and -8 * math.ulp(abs(zin.imag)) <= zin.real < 0:
+                zin = complex(0, zin.imag)
             if not cmath.isfinite(zin) or not zin or zin.real < 0:
                 port = "<p>负载输入阻抗　精度不足。比值超出范围或出现不符合无源负载的负实部。</p>"
             else:
@@ -44,13 +53,15 @@ def show_ac(parts, result):
                  polar(result.drops[k], "V"), polar(result.currents[k], "A"),
                  quantity(active, "W"), quantity(reactive, "var"), quantity(abs(s), "VA"),
                  f"{pf:.4f}" if pf is not None else "—"]
-        if k == result.uncertain_source:
+        if ("drop", k) in hidden:
+            cells[3] = "精度不足"
+        if ("current", k) in hidden:
             cells[4:] = ["精度不足", "—", "—", "—", "—"]
         rows.append("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in cells) + "</tr>")
     st.html(f"""
     <section class="lab branches principles">
       <div class="apart"><h2>交流稳态 · {quantity(result.frequency, "Hz")}</h2>
-        <span class="pass">守恒校验通过</span></div>
+        {status}</div>
       <div class="example"><b>节点有效值与相位</b>　{nodes}</div>
       {port}
       <div class="scroll"><table><thead><tr><th>元件</th><th>参考方向</th><th>复阻抗 Z</th>

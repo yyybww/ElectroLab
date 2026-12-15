@@ -198,17 +198,36 @@ def _retry_reference(sources, expected, potentials, ground):
 
 def _check_reference_change(parts, original, local):
     """换参考点不能牺牲原本能分辨的节点电压或其他支路的压降。"""
-    def check(a, b, label):
-        before = original[a] - original[b]
-        after = local[a] - local[b]
-        spacing = max(ulp(abs(original[a])), ulp(abs(original[b])))
-        if abs(after - before) > max(4 * spacing, SOURCE_RTOL * abs(before)):
-            raise CircuitError(f"{label} 换参考点前后的电压不一致，精度不足。")
+    for node, before in original.items():
+        after = local[node] - local["0"]
+        if abs(after - before) > SOURCE_RTOL * abs(before):
+            raise CircuitError(f"节点 {node} 换参考点前后的电压不一致，精度不足。")
 
-    for node in original:
-        check(node, "0", f"节点 {node}")
     for p in parts:
-        check(p.a, p.b, p.name)
+        if p.kind in ("V", "AC"):
+            continue  # 新解的电源压降已逐个与输入值核对。
+        before = original[p.a] - original[p.b]
+        after = local[p.a] - local[p.b]
+        if abs(after - before) <= SOURCE_RTOL * abs(before):
+            continue
+        # 允许恢复原先分辨不了的压降，但新解必须能分辨该压降本身。
+        # 浮点间距只估计减法精度，不能作为允许丢掉整段压降的绝对容差。
+        old_spacing = max(ulp(abs(original[p.a])), ulp(abs(original[p.b])))
+        new_spacing = max(ulp(abs(local[p.a])), ulp(abs(local[p.b])))
+        if (not after or new_spacing > SOURCE_RTOL * abs(after)
+                or abs(after - before) > 4 * old_spacing):
+            raise CircuitError(f"{p.name} 换参考点前后的支路压降不一致，精度不足。")
+
+
+def _check_local_kcl(flows):
+    """逐节点检查流入和流出，其他节点的大电流不参与本节点的误差尺度。"""
+    largest = 0.0
+    for node, terms in flows.items():
+        residual = abs(complex(fsum(i.real for i in terms), fsum(i.imag for i in terms)))
+        if residual > 1e-8 * fsum(map(abs, terms)):
+            raise CircuitError(f"节点 {node} 局部电流守恒校验未通过，支路精度不足。")
+        largest = max(largest, residual)
+    return largest
 
 
 def _check_zero_solution(parts):
@@ -257,7 +276,7 @@ def _measure(parts, potentials, source_currents):
         flows[p.a].append(current)
         flows[p.b].append(-current)
 
-    kcl_error = max(abs(fsum(values)) for values in flows.values())
+    kcl_error = _check_local_kcl(flows)
     power_error = abs(fsum(powers.values()))
     # 绝对误差下限兼顾开路（理论电流为零）和舍入噪声。
     if (kcl_error > 1e-14 + 1e-9 * max(map(abs, currents.values())) or

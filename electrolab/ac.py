@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from .solver import (CircuitError, Component, _check_components,
-                     _check_reference_change, _retry_reference)
+                     _check_local_kcl, _check_reference_change, _retry_reference)
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,7 @@ class ACResult:
     power_error: float
     open_branches: frozenset[str]
     uncertain_source: str | None
+    uncertain_signals: frozenset[tuple[str, str]] = frozenset()
 
     def power_factor(self, name):
         s = self.powers[name]
@@ -81,8 +82,10 @@ def solve_ac(parts, frequency):
 
 
 def source_phasor(source):
-    radians = math.radians(source.phase)
-    if source.phase and not radians:
+    phase = math.remainder(source.phase, 360)
+    # 半周的两个等价端点统一取 +180°，整周归零不属于角度下溢。
+    radians = math.radians(180 if phase == -180 else phase)
+    if phase and not radians:
         raise CircuitError(f"{source.name} 的非零初相角换算为弧度后过小，无法可靠表示。")
     return cmath.rect(source.value, radians)
 
@@ -113,7 +116,7 @@ def _open_branches(parts, sources, local):
     return frozenset(opened)
 
 
-def _check_port(parts, source, currents, opened):
+def _check_port(parts, source, currents, opened, drops):
     """单源端口两侧独立按 KCL 复算，用局部支路电流的浮点间距判断抵消。"""
     if source.name in opened or not source.value:
         return None
@@ -129,10 +132,34 @@ def _check_port(parts, source, currents, opened):
         # 悬空支路的舍入噪声可能远大于并联高阻负载的真实电流。
         currents[source.name] = i
     raw = currents[source.name]
+    # 内部并联 LC 的大电流可能根本不经过源端。按复功率守恒把各支路
+    # 的无功折算到源端，估计相互抵消后端口电流还能否分辨。
+    reactive = [abs(drops[p.name]) * abs(currents[p.name]) / source.value
+                for p in parts if p.kind in ("L", "C")]
+    if reactive:
+        spacing = max(spacing, math.ulp(math.fsum(reactive)))
     if (not raw or abs(raw) <= 8 * spacing or
             max(abs(raw - i), abs(raw - j)) > 1e-8 * abs(raw)):
         return source.name
     return None
+
+
+def _uncertain_signals(parts, source, flows, drops, currents, opened):
+    """端口抵消时，标记同样淹没在局部舍入误差中的支路及其对地电压。"""
+    if source is None:
+        return frozenset()
+    hidden = {("current", source)}
+    spacing = {n: math.ulp(math.fsum(map(abs, terms))) for n, terms in flows.items()}
+    for p in parts:
+        if p.kind == "AC" or p.name in opened:
+            continue
+        # 有明确激励压降的高阻支路仍有可信的微小电流。
+        if (abs(currents[p.name]) <= 8 * max(spacing[p.a], spacing[p.b])
+                and abs(drops[p.name]) <= 8 * math.ulp(abs(drops[source]))):
+            hidden.update((("current", p.name), ("drop", p.name)))
+            if "0" in (p.a, p.b):
+                hidden.add(("node", p.b if p.a == "0" else p.a))
+    return frozenset(hidden)
 
 
 def _solve(parts, frequency, nodes, ground="0", original=None):
@@ -190,19 +217,20 @@ def _solve(parts, frequency, nodes, ground="0", original=None):
         raise CircuitError("对地电压超出可表示范围。")
     currents = {p.name: 0j if p.name in opened else complex(x[k]) for k, p in enumerate(sources, n)}
     currents.update({name: drops[name] / value for name, value in z.items()})
-    uncertain = _check_port(parts, sources[0], currents, opened) if len(sources) == 1 else None
+    uncertain = _check_port(parts, sources[0], currents, opened, drops) if len(sources) == 1 else None
     powers = {name: u * currents[name].conjugate() for name, u in drops.items()}
     # 有限非零阻抗上有压降时，电流和复功率不能因浮点下溢消失。
     for name in z:
         if drops[name] and (not currents[name] or not powers[name]):
             raise CircuitError(f"{name} 的交流结果过小，无法可靠表示。")
-    balance = dict.fromkeys(v, 0j)
+    flows = defaultdict(list)
     for p in parts:
-        balance[p.a] += currents[p.name]
-        balance[p.b] -= currents[p.name]
-    kcl, power = max(map(abs, balance.values())), abs(sum(powers.values()))
+        flows[p.a].append(currents[p.name])
+        flows[p.b].append(-currents[p.name])
+    kcl, power = _check_local_kcl(flows), abs(sum(powers.values()))
     if (not all(cmath.isfinite(q) for q in [*currents.values(), *powers.values()])
             or kcl > 1e-12 + 1e-8 * sum(map(abs, currents.values()))
             or power > 1e-12 + 1e-8 * sum(map(abs, powers.values()))):
         raise CircuitError("交流解未通过守恒校验，请检查数值量级。")
-    return ACResult(frequency, v, drops, currents, z, powers, kcl, power, opened, uncertain)
+    hidden = _uncertain_signals(parts, uncertain, flows, drops, currents, opened)
+    return ACResult(frequency, v, drops, currents, z, powers, kcl, power, opened, uncertain, hidden)
