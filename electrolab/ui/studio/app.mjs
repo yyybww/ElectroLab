@@ -52,7 +52,7 @@ function startEditor(root,initial,send) {
     const memories={};
     const fingerprint=()=>JSON.stringify([h.doc.mode,h.doc.frequency,rowsOf(h.doc)]);
     let last={fingerprint:fingerprint(),...initial.answer};
-    let waiting=null, processed=null, noticeTimer, editing=null, savedTitle;
+    let waiting=null, pending=null, saveToken=initial.saveToken, noticeTimer, editing=null, savedTitle;
     const api={root,get,history:h,selection:null,select,notice,commit,refresh,edit,
         reading:()=>last?.fingerprint===fingerprint()?last:null,
         attachGround:(doc,p)=>{ normalize(doc); setNode(doc,p.id+".b","0"); }};
@@ -342,7 +342,8 @@ function startEditor(root,initial,send) {
     };
 
     function request(op,payload={}) {
-        const token=crypto.randomUUID();
+        const token=op==="save"?saveToken:crypto.randomUUID();
+        pending=token;
         send("request",{op,token,...payload});
         return token;
     }
@@ -363,6 +364,7 @@ function startEditor(root,initial,send) {
         e.preventDefault();
         const title=get("#title").value.trim();
         if (!title) return modalError("请输入电路名称。");
+        if (pending===saveToken) return;
         savedTitle=title;
         request("save",{document:{...h.doc,title}});
     };
@@ -420,8 +422,10 @@ function startEditor(root,initial,send) {
             refresh();
             if (answer.error && api.reading()) notice(answer.error,true);
         }
-        if (!reply || processed===reply.token) return;
-        processed=reply.token;
+        // 只交付当前操作的回复。已完成或迟到的保存不得关闭另一个对话框。
+        if (!reply || pending!==reply.token) return;
+        pending=null;
+        saveToken=data.saveToken;
         if (reply.error) {
             if (modal.open) modalError(reply.error);
             else notice(reply.error,true);

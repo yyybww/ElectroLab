@@ -47,7 +47,8 @@ def studio(answer, reply):
         lab["token"] = request.get("token")
     _studio(
         key="studio",
-        data={"lab": lab, "startLab": st.query_params.get("lab") == "transformer",
+        data={"lab": lab, "saveToken": st.session_state.save_token,
+              "startLab": st.query_params.get("lab") == "transformer",
               "cases": CASE_ROWS, "acCases": AC_CASES, "answer": answer, "reply": reply,
               "symbols": {k: icon(k) for k in ("V", "R", "AC", "L", "C", "trash")}},
         on_request_change=lambda: None, on_transform_change=lambda: None,

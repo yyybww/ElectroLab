@@ -112,3 +112,79 @@ def test_raw_numeric_underflow_in_archive(tmp_path, document):
     path.write_text(json.dumps(document).replace('"4700"', '1e-400'), encoding="utf-8")
     with pytest.raises(CircuitError, match="过小"):
         read_document(name, tmp_path)
+
+
+def test_nonconsecutive_save_replay(tmp_path, document):
+    state = {}
+    a = dict(op="save", token="A", document=document)
+    receive(state, a, tmp_path)
+    first = state["reply"].copy()
+    receive(state, a, tmp_path)
+    receive(state, dict(op="list", token="B"), tmp_path)
+    receive(state, a, tmp_path)
+    assert state["reply"] == first
+    assert len(list_documents(tmp_path)) == 1
+    receive(state, dict(a, document=dict(document, title="新内容")), tmp_path)
+    assert "不同" in state["reply"]["error"]
+    assert read_document(first["id"], tmp_path) == document
+    assert len(list_documents(tmp_path)) == 1
+
+
+def test_failed_save_replay_then_explicit_retry(tmp_path, document, monkeypatch):
+    state = {"save_token": "A"}
+    calls = []
+
+    def flaky(doc, directory):
+        calls.append(doc)
+        if len(calls) == 1:
+            raise OSError("temporary")
+        return save_document(doc, directory)
+
+    monkeypatch.setattr("electrolab.bridge.save_document", flaky)
+    a = dict(op="save", token="A", document=document)
+    receive(state, a, tmp_path)
+    failure = state["reply"].copy()
+    assert "error" in failure
+    receive(state, dict(op="list", token="B"), tmp_path)
+    receive(state, a, tmp_path)
+    assert state["reply"] == failure and len(calls) == 1
+    receive(state, dict(a, token=state["save_token"]), tmp_path)
+    assert "id" in state["reply"] and len(calls) == 2
+    receive(state, a, tmp_path)
+    assert len(list_documents(tmp_path)) == 1 and len(calls) == 2
+
+
+def test_save_window_expiry_and_new_session(tmp_path, document, monkeypatch):
+    import electrolab.bridge as bridge
+    monkeypatch.setattr(bridge, "SAVE_HISTORY_LIMIT", 2)
+    state = {"save_token": "A"}
+    a = dict(op="save", token="A", document=document)
+    for _ in range(3):
+        receive(state, dict(a, token=state["save_token"]), tmp_path)
+    assert len(state["save_history"]) == 2
+    assert len(list_documents(tmp_path)) == 3
+    fresh = {"save_token": "new"}
+    for session in (state, fresh):
+        valid = session["save_token"]
+        receive(session, a, tmp_path)
+        assert "过期" in session["reply"]["error"]
+        assert session["save_token"] == valid
+    receive(fresh, dict(a, token="new"), tmp_path)
+    assert len(list_documents(tmp_path)) == 4
+    assert "id" in fresh["reply"]
+
+
+def test_interrupted_save_is_not_silently_retried(tmp_path, document, monkeypatch):
+    state = {"save_token": "A"}
+
+    def interrupted(doc, directory):
+        save_document(doc, directory)
+        raise RuntimeError("回复中断")
+
+    monkeypatch.setattr("electrolab.bridge.save_document", interrupted)
+    a = dict(op="save", token="A", document=document)
+    with pytest.raises(RuntimeError):
+        receive(state, a, tmp_path)
+    receive(state, a, tmp_path)
+    assert "先检查" in state["reply"]["error"]
+    assert len(list_documents(tmp_path)) == 1

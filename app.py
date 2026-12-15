@@ -1,6 +1,7 @@
 """ElectroLab · 电路编辑与仿真工作台。"""
 
 from html import escape
+from uuid import uuid4
 
 import streamlit as st
 
@@ -16,6 +17,8 @@ st.set_page_config(page_title=f"ElectroLab V{__version__} · 电气实验室", p
 st.html(f'<style>{(ROOT / "common.css").read_text(encoding="utf-8")}\n{(ROOT / "page.css").read_text(encoding="utf-8")}</style>')
 
 state = st.session_state
+if "save_token" not in state:
+    state.save_token = uuid4().hex
 receive(state, state.get("studio", {}).get("request"))
 answer, parts, result = evaluate(state)
 studio(answer, state.get("reply"))
