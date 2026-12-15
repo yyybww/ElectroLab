@@ -42,7 +42,7 @@ def branch_table(parts, result):
     for p in parts:
         current = result.currents[p.name]
         power = result.powers[p.name]
-        drop = result.voltages[p.a] - result.voltages[p.b]
+        drop = result.drops[p.name]
         rows.append(f"""
           <tr><td><span class="type {p.kind}">{image(p.kind)}</span>{escape(p.name)}</td>
           <td>{escape(p.a)} → {escape(p.b)}</td>
@@ -83,8 +83,11 @@ def principles(parts, result):
     if resistor is not None:
         r = resistor
         va, vb = result.voltages[r.a], result.voltages[r.b]
+        numerator = f'({quantity(va, "V")} − {quantity(vb, "V")})'
+        if result.drops[r.name] != va - vb:
+            numerator = f'局部压降 {quantity(result.drops[r.name], "V")}'
         example = (f'<div class="example">{escape(r.name)} 的电流<br>'
-                   f'<b>({quantity(va, "V")} − {quantity(vb, "V")}) ÷ '
+                   f'<b>{numerator} ÷ '
                    f'{quantity(r.value, "Ω")} ≈ {quantity(result.currents[r.name], "A")}</b></div>')
     st.html(f"""
     <section class="lab card principles">

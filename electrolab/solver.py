@@ -3,7 +3,8 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
-from math import fsum, isclose, isfinite
+from fractions import Fraction
+from math import fsum, isclose, isfinite, ulp
 from numbers import Real
 from typing import Iterable
 
@@ -28,6 +29,7 @@ class Component:
 @dataclass(frozen=True)
 class Solution:
     voltages: dict[str, float]
+    drops: dict[str, float]   # 局部压降可能小于对地电压的浮点间距
     currents: dict[str, float]
     powers: dict[str, float]
     kcl_error: float       # 最大节点电流残差，A
@@ -125,18 +127,18 @@ def _assemble(parts, nodes, sources):
 
     for k, v in enumerate(sources, n):
         for node, sign in ((v.a, 1), (v.b, -1)):
-            if node != "0":
+            if node in index:
                 j = index[node]
                 matrix[j, k] = matrix[k, j] = sign
         rhs[k] = v.value
     return matrix, rhs
 
 
-def _residual(x, parts, nodes, sources):
+def _residual(x, parts, nodes, sources, ground):
     """用较高精度计算 b − Ax，减小开路或平衡电桥中的抵消误差。"""
     with localcontext() as context:
         context.prec = 40
-        voltages = {"0": Decimal(0), **dict(zip(nodes, map(Decimal, x)))}
+        voltages = {ground: Decimal(0), **dict(zip(nodes, map(Decimal, x)))}
         source_currents = {v.name: Decimal(x[i]) for i, v in enumerate(sources, len(nodes))}
         balance = dict.fromkeys(voltages, Decimal(0))
         constraints = []
@@ -153,7 +155,7 @@ def _residual(x, parts, nodes, sources):
         return np.array([balance[n] for n in nodes] + constraints, dtype=float)
 
 
-def _linear_solve(matrix, rhs, parts, nodes, sources):
+def _linear_solve(matrix, rhs, parts, nodes, sources, ground):
     # 不同方程的量纲不同。行、列缩放后再检查条件数，避免单纯因单位而误判。
     rows = np.max(np.abs(matrix), axis=1)
     scaled = matrix / rows[:, None]
@@ -166,7 +168,7 @@ def _linear_solve(matrix, rhs, parts, nodes, sources):
     for _ in range(2):
         if not np.isfinite(x).all():
             raise CircuitError("计算结果超过数值范围，请检查阻值和电源电压。")
-        residual = _residual(x, parts, nodes, sources)
+        residual = _residual(x, parts, nodes, sources, ground)
         if not np.any(residual):
             break
         improved = x + np.linalg.solve(scaled, residual / rows) / cols
@@ -176,20 +178,72 @@ def _linear_solve(matrix, rhs, parts, nodes, sources):
     return x
 
 
-def _measure(parts, voltages, source_currents):
-    # 电压源构成无环的图。若电阻全部等电位，KCL 唯一允许的电源电流也是零。
-    if all(voltages[p.a] == voltages[p.b] for p in parts if p.kind == "R"):
+def _retry_reference(sources, expected, potentials, ground):
+    """逐源比较有符号压差（交流为相量）。仅对可能来自大数相减的误差换参考点一次。"""
+    for source, target in zip(sources, expected, strict=True):
+        a, b = potentials[source.a], potentials[source.b]
+        error = abs((a - b) - target)
+        if error <= 1e-9 * abs(target):
+            continue
+        if (ground == "0" and "0" not in (source.a, source.b)
+                and error <= 4 * max(ulp(abs(a)), ulp(abs(b)))):
+            return source.b
+        raise CircuitError(f"{source.name} 的电压约束未通过校验，无法可靠分辨两端压差。")
+    return None
+
+
+def _check_reference_change(parts, original, local):
+    """换参考点不能牺牲原本能分辨的节点电压或其他支路的压降。"""
+    def check(a, b, label):
+        before = original[a] - original[b]
+        after = local[a] - local[b]
+        spacing = max(ulp(abs(original[a])), ulp(abs(original[b])))
+        if abs(after - before) > max(4 * spacing, 1e-9 * abs(before)):
+            raise CircuitError(f"{label} 换参考点前后的电压不一致，精度不足。")
+
+    for node in original:
+        check(node, "0", f"节点 {node}")
+    for p in parts:
+        check(p.a, p.b, p.name)
+
+
+def _check_zero_solution(parts):
+    """假设所有电阻压降为零，用输入的精确有理数检查每条回路是否自洽。"""
+    graph = defaultdict(list)
+    for p in parts:
+        drop = Fraction(float(p.value)) if p.kind == "V" else 0
+        graph[p.a].append((p.b, -drop))
+        graph[p.b].append((p.a, drop))
+    potentials = {"0": 0}
+    todo = ["0"]
+    while todo:
+        node = todo.pop()
+        for other, delta in graph[node]:
+            target = potentials[node] + delta
+            if other not in potentials:
+                potentials[other] = target
+                todo.append(other)
+            elif potentials[other] != target:
+                raise CircuitError("电阻压降的精度不足，无法确认零电流解。")
+
+
+def _measure(parts, potentials, source_currents):
+    drops = {p.name: potentials[p.a] - potentials[p.b] for p in parts}
+    voltages = {node: v - potentials["0"] for node, v in potentials.items()}
+    if not all(map(isfinite, voltages.values())):
+        raise CircuitError("对地电压超出可表示范围。")
+    # 只有精确验证零电流解后，才可消除开路中的电源电流舍入噪声。
+    if all(drops[p.name] == 0 for p in parts if p.kind == "R"):
+        _check_zero_solution(parts)
         source_currents = dict.fromkeys(source_currents, 0.0)
     currents, powers = {}, {}
     flows = defaultdict(list)
     for p in parts:
-        drop = voltages[p.a] - voltages[p.b]
+        drop = drops[p.name]
         if p.kind == "R":
             current = drop / float(p.value)
         else:
             current = source_currents[p.name]
-            if not isclose(drop, p.value, rel_tol=1e-9, abs_tol=1e-14):
-                raise CircuitError(f"{p.name} 的电压约束未通过校验，请检查电压的数量级差异。")
         power = drop * current
         if not all(map(isfinite, (drop, current, power))):
             raise CircuitError(f"{p.name} 的计算结果溢出，请调整输入数值。")
@@ -205,7 +259,7 @@ def _measure(parts, voltages, source_currents):
     if (kcl_error > 1e-14 + 1e-9 * max(map(abs, currents.values())) or
             power_error > 1e-14 + 1e-9 * max(map(abs, powers.values()))):
         raise CircuitError("电流或功率守恒校验未通过，结果不可靠。请检查元件参数的数量级。")
-    return Solution(voltages, currents, powers, kcl_error, power_error)
+    return Solution(voltages, drops, currents, powers, kcl_error, power_error)
 
 
 def solve(components: Iterable[Component]) -> Solution:
@@ -216,11 +270,22 @@ def solve(components: Iterable[Component]) -> Solution:
         sources = [p for p in parts if p.kind == "V"]
         _check_sources(sources)
         with np.errstate(over="raise", divide="raise", invalid="raise"):
-            matrix, rhs = _assemble(parts, nodes, sources)
-            x = _linear_solve(matrix, rhs, parts, nodes, sources)
-        voltages = {"0": 0.0, **dict(zip(nodes, map(float, x)))}
+            ground = "0"
+            original = None
+            while True:
+                matrix, rhs = _assemble(parts, nodes, sources)
+                x = _linear_solve(matrix, rhs, parts, nodes, sources, ground)
+                potentials = {ground: 0.0, **dict(zip(nodes, map(float, x)))}
+                retry = _retry_reference(sources, rhs[len(nodes):], potentials, ground)
+                if retry is None:
+                    break
+                original = potentials
+                nodes = ["0" if node == retry else node for node in nodes]
+                ground = retry
+        if original is not None:
+            _check_reference_change(parts, original, potentials)
         source_currents = {v.name: float(x[i]) for i, v in enumerate(sources, len(nodes))}
-        return _measure(parts, voltages, source_currents)
+        return _measure(parts, potentials, source_currents)
     except np.linalg.LinAlgError as error:
         raise CircuitError("节点方程无唯一解，请检查接地和电压源回路。") from error
     except ArithmeticError as error:
